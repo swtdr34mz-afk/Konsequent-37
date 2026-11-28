@@ -112,9 +112,10 @@ int main(void)
         load(k, find("ARP PULSE")); play(k, arp, 3, 5.0f, "out/arp.wav", &bad, 0);
         load(k, find("BOUNCE")); play(k, arp, 3, 5.0f, "out/bounce.wav", &bad, 0);
         load(k, find("WOBBLE 1/4")); play(k, pad, 1, 4.0f, "out/wobble.wav", &bad, 0);
-        static const ev_t riff[] = { { 0.0f, 0.18f, 33, 1 }, { 0.25f, 0.18f, 33, 0.6f }, { 0.5f, 0.18f, 45, 0.9f }, { 0.75f, 0.18f, 33, 0.6f },
-                                     { 1.0f, 0.18f, 36, 1 }, { 1.25f, 0.18f, 33, 0.6f }, { 1.5f, 0.4f, 40, 1 }, { 2.0f, 0.18f, 31, 1 },
-                                     { 2.25f, 0.18f, 31, 0.7f }, { 2.5f, 0.18f, 43, 1 }, { 2.75f, 0.18f, 31, 0.6f }, { 3.0f, 0.8f, 38, 1 } };
+        /* (E2 to E3: where a bass line sits) */
+        static const ev_t riff[] = { { 0.0f, 0.18f, 40, 1 }, { 0.25f, 0.18f, 40, 0.6f }, { 0.5f, 0.18f, 52, 0.9f }, { 0.75f, 0.18f, 40, 0.6f },
+                                     { 1.0f, 0.18f, 43, 1 }, { 1.25f, 0.18f, 40, 0.6f }, { 1.5f, 0.4f, 47, 1 }, { 2.0f, 0.18f, 38, 1 },
+                                     { 2.25f, 0.18f, 38, 0.7f }, { 2.5f, 0.18f, 50, 1 }, { 2.75f, 0.18f, 38, 0.6f }, { 3.0f, 0.8f, 45, 1 } };
         load(k, find("MOOG FAT")); play(k, riff, 12, 4.5f, "out/moogfat.wav", &bad, 0);
         load(k, find("SUB PRESSURE")); play(k, riff, 12, 4.5f, "out/subpressure.wav", &bad, 0);
         load(k, find("PUNCH FUNK")); play(k, riff, 12, 4.5f, "out/punchfunk.wav", &bad, 0);

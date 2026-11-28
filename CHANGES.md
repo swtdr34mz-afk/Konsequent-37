@@ -5,7 +5,8 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the website and the Discord post follow.
 
 ## 0.3.0
-- The bass sound: the oscillators wander a little as analog ones do and their edges are softer, the saw has an analog ramp's slight curve, the mixer has more headroom and a warm, slightly asymmetric saturation past unity, the ladder keeps more of its low end at high resonance, the filter's key tracking follows the glide, and the VCA rounds the peaks. 7 new bass sounds: MOOG FAT, SUB PRESSURE, PUNCH FUNK, DIRTY GROWL, DEEP HOUSE, ROOT 12, DUB BASS.
+- The bass sound: cleaner gain staging (the filter and MULTIDRIVE no longer squash every sound into a square: low DRIVE warms, high DRIVE growls), the oscillators wander a little as analog ones do and their edges are softer, the saw has an analog ramp's slight curve, the mixer has more headroom and a warm, slightly asymmetric saturation past unity, the ladder keeps more of its low end at high resonance, the filter's key tracking follows the glide, and the VCA rounds the peaks.
+- All bass sounds revoiced: the note sounds where it is played (the sub oscillator under it, no longer over it), brighter, with soft note ends instead of clicks. 7 new ones: MOOG FAT, SUB PRESSURE, PUNCH FUNK, DIRTY GROWL, DEEP HOUSE, ROOT 12, DUB BASS.
 - New: a lush REVERB where the scope was: two spaces (PLATE and CATHEDRAL), DECAY up to an endless HOLD, MODULATE, TONE, MIX. 4 sounds with it: SPACE LEAD, SHIMMER, PLATE KEYS, FROZEN.
 - The panel looks like an instrument that gets played: dust, grease smudges and fingerprints, fine scratches, every knob a little different (its cap, its wear), rubber caps worn differently.
 - The window keeps its size: with the project, and a new instance opens at the size last used.

@@ -155,6 +155,7 @@ ks_t *ks_new(float sr)
     k->seq_pos = -1;
     k->n1 = k->n2 = 48;
     k->c1 = k->c2 = k->t1 = k->t2 = 48.0f;
+    k->ph2 = 0.37f;                      /* (the two oscillators free-running, not starting in step) */
     k->host_bpm = 0;
     k->fx = fx_new(sr > 1000.0f ? sr : 44100.0f);
     ks_set_rate(k, sr);
@@ -781,7 +782,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             /* the ladder: four stages, the feedback from the fourth, the output from the stage the slope picks */
             float fb = 0.5f * (k->y[3] + k->fbz);
             k->fbz = k->y[3];
-            float xin = mx * 0.55f;
+            float xin = mx * 0.36f;     /* (the ladder's input: warm when the mixer is pushed, not squashed) */
             /* (part of the input back in the feedback: the low end the ladder loses to resonance, partly restored) */
             float u = tanh_f(xin * (1.0f + 1.2f * kres) - 4.0f * kres * (fb - 0.22f * xin));
             k->y[0] += g * (u - k->ty[0]); k->ty[0] = tanh_f(k->y[0]);
@@ -790,10 +791,10 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             k->y[3] += g * (k->ty[2] - k->ty[3]); k->ty[3] = tanh_f(k->y[3]);
             float fo = k->y[slope] * (1.0f + 0.55f * kres) * (slope == SL_6 ? 0.85f : 1.0f);
             /* MULTIDRIVE: an OTA (soft, asymmetric) then a FET (harder) */
-            float x = fo * 1.6f;
+            float x = fo;
             if (drive > 0.0005f) {
-                float gd = 1.0f + drive * drive * 14.0f;
-                float ota = tanh_f(x * gd + 0.25f * drive) - tanh_f(0.25f * drive);
+                float gd = 1.0f + drive * drive * 12.0f;
+                float ota = tanh_f(x * gd + 0.2f * drive) - tanh_f(0.2f * drive);
                 float fet = ota;
                 if (drive > 0.45f) {
                     float h = (drive - 0.45f) / 0.55f;
@@ -801,8 +802,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                     float hard = y / powf(1.0f + powf(fabsf(y), 4.0f), 0.25f);
                     fet = ota + (hard - ota) * h;
                 }
-                x = fet / (0.8f + 0.25f * gd);
-                x *= 1.0f + drive * 0.9f;
+                x = fet * powf(0.6f / tanh_f(0.6f * gd), 1.4f);     /* (about the level kept: a little drive warms, a lot growls) */
             }
             acc[s] = x;
         }
@@ -829,7 +829,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float vol = P[P_VOLUME];
         float vca = dc * amp * 1.15f;
         vca = tanh_f(vca) / 1.15f;            /* (the VCA's own gentle ceiling) */
-        float out = vca * vol * vol * 0.9f;
+        float out = vca * vol * vol * 1.6f;
         fx_params_t fp;
         memset(&fp, 0, sizeof fp);
         fp.rv_on = k->p[P_RV_ON] > 0.5f; fp.rv_type = (int)k->p[P_RV_TYPE];
