@@ -90,6 +90,7 @@ struct Ctl {
     int q = -1;                          /* the Q-Link slot (0..15: row 0 the top row, Q-Links 13..16) */
 };
 struct Section { String title; Rectangle<float> r; };
+std::function<void(Graphics &, int)> pageArt;   /* the ARP page's sequencer pages, drawn on its background */
 struct Text { Rectangle<float> r; String t; bool tag; };
 struct Page {
     String name;
@@ -408,44 +409,83 @@ Page arpPage()
     b.B(M(P_AR_INVERT), "INVERT", 700, 400);
     b.B(M(P_AR_ON), "ON", 160, 516);
     b.B(M(P_AR_LATCH), "LATCH", 320, 516);
-    /* the sequencer: REST, TIE, CLEAR (presses); its 64 steps: the length dim, the step playing bright */
+    /* the sequencer: REST, TIE, CLEAR (presses); its 64 steps on four pages of 4 x 4 square steps (a UI-only value: the
+       page shown, < PAGE and PAGE > step it): the length dim, the step playing bright */
     b.B(X_REST, "REST", 862, 80, Ctl::MOMENTARY);
     b.B(X_TIE, "TIE", 1020, 80, Ctl::MOMENTARY);
     b.B(X_CLEAR, "CLEAR", 1178, 80, Ctl::MOMENTARY);
-    const float gx = 790, gy = 176, cw = 28.5f, ch = 70, gap = 26;
-    auto cell = [=](int i) { return Rectangle<float>(gx + cw * (float)(i % 16) + 1, gy + (ch + gap) * (float)(i / 16) + 18, cw - 2, ch); };
-    for (int i = 0; i < 64; i++) {
-        for (int lit = 0; lit < 2; lit++) {
-            Ctl c; c.kind = Ctl::IMAGE; c.r = cell(i);
-            c.pic = Image(Image::ARGB, (int)c.r.getWidth(), (int)c.r.getHeight(), true);
-            Graphics g(c.pic);
-            auto rr = Rectangle<float>(0, 0, c.r.getWidth(), c.r.getHeight()).reduced(2);
-            if (lit) {
-                for (int k = 5; k >= 1; k--) { g.setColour(AMBER.withAlpha(0.1f)); g.fillRoundedRectangle(rr.expanded((float)k * 0.4f), 3); }
-                juce::ColourGradient lg(AMBER.brighter(0.7f), rr.getCentreX(), rr.getY(), AMBER, rr.getCentreX(), rr.getBottom(), false);
-                g.setGradientFill(lg); g.fillRoundedRectangle(rr, 3);
-                c.show = { { H(X_SEQSTEP), i + 1, i + 1, KS_SEQ_MAX + 1 } };
-            } else {
-                g.setColour(AMBER.withMultipliedBrightness(0.42f)); g.fillRoundedRectangle(rr, 3);
-                g.setColour(Colour(0x30ffffff)); g.fillRoundedRectangle(rr.withHeight(6).reduced(2, 1), 2);
-                c.show = { { H(X_SEQLEN), i + 1, KS_SEQ_MAX, KS_SEQ_MAX + 1 } };
+    const int NP = 4;
+    const String LS = "Local/" + String(NP) + "/seqpage";
+    const float gx = 792, gy = 156, sq = 84, gap = 12;
+    auto cell = [=](int j) { return Rectangle<float>(gx + (sq + gap) * (float)(j % 4), gy + (sq + gap) * (float)(j / 4), sq, sq); };
+    const Rectangle<float> area(780, 136, 484, 408);
+    const float dx = 1212, dy = 186;       /* the page dots */
+    for (int k = 0; k < NP; k++) {
+        /* the page: its 16 empty steps with their numbers, the dots with this page lit */
+        Ctl c; c.kind = Ctl::IMAGE; c.r = area;
+        c.pic = Image(Image::RGB, (int)area.getWidth(), (int)area.getHeight(), true);
+        b.pg.ctls.push_back(c);
+        b.pg.ctls.back().show = { { LS, k, k, NP } };
+        b.pg.ctls.back().p = -2 - k;      /* (drawn later, on the background: see background()) */
+        for (int j = 0; j < 16; j++) {
+            int i = k * 16 + j;
+            for (int lit = 0; lit < 2; lit++) {
+                Ctl l; l.kind = Ctl::IMAGE; l.r = cell(j).reduced(4);
+                l.pic = Image(Image::ARGB, (int)l.r.getWidth(), (int)l.r.getHeight(), true);
+                Graphics g(l.pic);
+                auto rr = Rectangle<float>(0, 0, l.r.getWidth(), l.r.getHeight());
+                if (lit) {
+                    juce::ColourGradient lg(AMBER.brighter(0.7f), rr.getCentreX(), rr.getY(), AMBER, rr.getCentreX(), rr.getBottom(), false);
+                    g.setGradientFill(lg); g.fillRoundedRectangle(rr, 5);
+                    g.setColour(Colour(0x90ffffff)); g.drawLine(6, 2, rr.getWidth() - 6, 2, 1.2f);
+                } else {
+                    g.setColour(AMBER.withMultipliedBrightness(0.42f)); g.fillRoundedRectangle(rr, 5);
+                    g.setColour(Colour(0x30ffffff)); g.fillRoundedRectangle(rr.withHeight(10).reduced(3, 2), 3);
+                }
+                g.setColour(lit ? Colour(0xff2a1a05) : Colour(0xffffe2b0));
+                g.setFont(F().label(16.0f));
+                g.drawText(String(i + 1), rr.reduced(8, 6), juce::Justification::bottomRight);
+                l.show = { { LS, k, k, NP },
+                           lit ? Cond{ H(X_SEQSTEP), i + 1, i + 1, KS_SEQ_MAX + 1 } : Cond{ H(X_SEQLEN), i + 1, KS_SEQ_MAX, KS_SEQ_MAX + 1 } };
+                b.pg.ctls.push_back(l);
             }
-            b.pg.ctls.push_back(c);
         }
+        /* < PAGE and PAGE >: each a key for this page, setting the page before / after */
+        auto &pv = b.B(-1, "< PAGE", 1222, 322, Ctl::SET, 92);
+        pv.local = LS; pv.localSteps = NP; pv.setTo = (k + NP - 1) % NP; pv.litNever = true; pv.show = { { LS, k, k, NP } };
+        auto &nx = b.B(-1, "PAGE >", 1222, 430, Ctl::SET, 92);
+        nx.local = LS; nx.localSteps = NP; nx.setTo = (k + 1) % NP; nx.litNever = true; nx.show = { { LS, k, k, NP } };
     }
-    b.pg.extra.push_back([=](Graphics &g) {
-        for (int i = 0; i < 64; i++) {
-            auto r = cell(i).reduced(2);
-            g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(r.expanded(1.5f), 4);
-            g.setColour(Colour(0xff1d1c1a)); g.fillRoundedRectangle(r, 3);
-            if (i % 4 == 0) {
-                g.setColour(C_DIM); g.setFont(F().label(12.0f));
-                g.drawText(String(i + 1), Rectangle<float>(r.getX() - 2, r.getY() - 18, 30, 14), juce::Justification::centredLeft);
-            }
-        }
+    /* the pages' pictures: the background, the empty steps, the page's numbers, its dot lit */
+    b.pg.extra.push_back([](Graphics &g) {
         g.setColour(Colour(0xffc9cacc)); g.setFont(F().heading(12.5f));
         g.drawText(String::fromUTF8("REC: KEYS WRITE STEPS  \xc2\xb7  SEQ + ON: A KEY PLAYS IT"), Rectangle<float>(768, 548, 504, 18), juce::Justification::centred);
     });
+    pageArt = [=](Graphics &g, int k) {
+        for (int j = 0; j < 16; j++) {
+            auto r = cell(j).reduced(4);
+            g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(r.expanded(2.5f), 7);
+            g.setColour(Colour(0xff1d1c1a)); g.fillRoundedRectangle(r, 5);
+            g.setColour(Colour(0x16ffffff)); g.fillRoundedRectangle(r.withHeight(10).reduced(3, 2), 3);
+            g.setColour(C_DIM); g.setFont(F().label(16.0f));
+            g.drawText(String(k * 16 + j + 1), r.reduced(8, 6), juce::Justification::bottomRight);
+        }
+        g.setFont(F().heading(13.0f)); g.setColour(Colour(0xffc9cacc));
+        g.drawText("PAGE", Rectangle<float>(dx - 46, dy - 40, 92, 16), juce::Justification::centred);
+        for (int d = 0; d < 4; d++) {
+            float x = dx - 33 + 22.0f * (float)d;
+            Rectangle<float> led(x - 7, dy - 7, 14, 14);
+            g.setColour(Colour(0xff050505)); g.fillEllipse(led.expanded(2));
+            if (d == k) {
+                for (int r = 6; r >= 1; r--) { g.setColour(AMBER.withAlpha(0.08f)); g.fillEllipse(led.expanded((float)r)); }
+                g.setColour(AMBER); g.fillEllipse(led);
+            } else { g.setColour(AMBER.withMultipliedBrightness(0.22f)); g.fillEllipse(led); }
+            g.setColour(d == k ? C_WHITE : C_DIM); g.setFont(F().label(13.0f));
+            g.drawText(String(d + 1), Rectangle<float>(x - 10, dy + 12, 20, 14), juce::Justification::centred);
+        }
+        g.setColour(C_DIM); g.setFont(F().label(13.0f));
+        g.drawText(String(k * 16 + 1) + "-" + String(k * 16 + 16), Rectangle<float>(dx - 46, dy + 36, 92, 16), juce::Justification::centred);
+    };
     return b.pg;
 }
 
@@ -647,6 +687,14 @@ int main(int argc, char **argv)
     for (auto &pg : pages) {
         String tag = pg.name.toLowerCase();
         Image bg = background(pg);
+        for (auto &c : pg.ctls)               /* (the sequencer's pages: the background with that page's steps) */
+            if (c.kind == Ctl::IMAGE && c.p <= -2) {
+                Graphics g(c.pic);
+                g.drawImageAt(bg, -(int)c.r.getX(), -(int)c.r.getY());
+                g.addTransform(juce::AffineTransform::translation(-c.r.getX(), -c.r.getY()));
+                if (pageArt) pageArt(g, -2 - c.p);
+                c.p = -1;
+            }
         if (preview) {                   /* the page as the MPC shows it: the INIT sound, the first display page */
             Graphics g(bg);
             for (auto &c : pg.ctls) {
