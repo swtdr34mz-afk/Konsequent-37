@@ -9,6 +9,9 @@
 namespace ks_art {
 
 constexpr float SCALE = 2.0f;            /* the images' pixels per panel unit */
+/* the knob as rendered (in its radius): the grip's radius, the top's height; seen 22 degrees from straight on, the top
+ * sits higher by its height x KNOB_SIN and is a circle squashed by KNOB_COS (the pointer is drawn on it) */
+constexpr float KNOB_GRIP = 0.76f, KNOB_TOP = 0.62f, KNOB_SIN = 0.375f, KNOB_COS = 0.927f;
 
 juce::Image panel(int w, int h);         /* the face: olive drab wrinkle paint, lit from the top left */
 juce::Image sidePlate(int w, int h, bool right);
@@ -22,6 +25,7 @@ void toggleBat(juce::Graphics &g, juce::Point<float> c, juce::Point<float> tilt,
 void jewelLamp(juce::Graphics &g, juce::Point<float> c, float r, juce::Colour col, float on, juce::uint32 variant);
 void pushButton(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 variant);
 void handle(juce::Graphics &g, juce::Rectangle<float> rail, float y0, float y1);
+void namePlate(juce::Graphics &g, juce::Rectangle<float> pl, juce::uint32 variant);
 void screw(juce::Graphics &g, juce::Point<float> c, float r, float angle);
 void bezel(juce::Graphics &g, juce::Rectangle<float> r);        /* a display's recess and its black glass */
 void glass(juce::Graphics &g, juce::Rectangle<float> r);        /* the reflection over a display */

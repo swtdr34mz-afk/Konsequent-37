@@ -96,6 +96,20 @@ Image panel(int w, int h)
             float lum = (0.78f + 0.30f * lamp - 0.14f * fy) * edge * (1.0f + 0.05f * tone[(size_t)(y * W + x)]);
             lum *= 1.0f + facing * (0.30f + 0.28f * lamp) + n3[(size_t)(y * W + x)] * 0.02f;   /* (a fine skin, never a rough stone) */
             float r = 74.0f * lum, g = 78.0f * lum, b = 54.0f * lum;
+            /* the satin sheen: the lamp mirrored in the paint, only where the skin's ridges and the spray let it */
+            {
+                float px = fx * (float)w, py = fy * (float)h;
+                float Lx = (float)w * 0.28f - px, Ly = -(float)h * 0.35f - py, Lz = (float)w * 0.7f;
+                float Vx = (float)w * 0.5f - px, Vy = (float)h * 0.75f - py, Vz = (float)w * 1.6f;
+                float ll = std::sqrt(Lx * Lx + Ly * Ly + Lz * Lz), vl = std::sqrt(Vx * Vx + Vy * Vy + Vz * Vz);
+                float Hx = Lx / ll + Vx / vl, Hy = Ly / ll + Vy / vl, Hz = Lz / ll + Vz / vl;
+                float hl = std::sqrt(Hx * Hx + Hy * Hy + Hz * Hz);
+                float nx = -dx * 0.35f, ny = -dy * 0.35f, nl = std::sqrt(nx * nx + ny * ny + 1.0f);
+                float ndh = juce::jmax(0.0f, (nx * Hx + ny * Hy + Hz) / (hl * nl));
+                float patchy = juce::jlimit(0.0f, 1.0f, 0.5f + 1.6f * tone[(size_t)(y * W + x)]);
+                float sp = std::pow(ndh, 260.0f) * 46.0f * patchy;
+                r += sp * 1.0f; g += sp * 0.98f; b += sp * 0.9f;
+            }
             bd.setPixelColour(x, y, Colour(clamp8(r), clamp8(g), clamp8(b)));
         }
     }
@@ -149,86 +163,167 @@ Image woodCheek(int w, int h, bool right)
  * which would be freed while the host unloads the DLL; see ks_ui::UiResources) */
 static std::map<long, Image> *knobCache = nullptr;
 static Image *faderImg = nullptr;
+static std::map<long, Image> *knobBase = nullptr;
 void releaseCaches()
 {
     delete knobCache; knobCache = nullptr;
+    delete knobBase; knobBase = nullptr;
     delete faderImg; faderImg = nullptr;
 }
+
+/* ------------------------------------------------------------------------------------ the knob ---
+ * Rendered, not drawn: the knob is a solid (a flat skirt with a rounded rim, a fluted grip, a shallow dome with a
+ * chamfer) seen from a little in front of the panel, so its front wall shows; a ray per sub-pixel finds its surface,
+ * and the surface is lit like phenolic resin under a clear gloss - the lamp at the top left (its diffuse light, its
+ * sharp reflection, a soft sheen), the dim room reflected at grazing angles, the grip's own shadow on the skirt and
+ * the darkness down in the flutes. Four base knobs per size (newer, older, glossier, duller), each knob then its own
+ * dust and smudges. */
+namespace {
+constexpr float KS_ = 0.375f, KC_ = 0.927f;            /* the view: 22 degrees from straight on */
+constexpr float SK_R = 1.0f, SK_H = 0.10f, GR_R = KNOB_GRIP, GR_H = KNOB_TOP;
+struct V3 { float x, y, z; };
+inline V3 v3n(V3 a) { float l = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); return { a.x / l, a.y / l, a.z / l }; }
+inline float dot3(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+struct KnobShape {
+    int flutes;
+    float fluteDepth;
+    float fl(float th) const { float c = juce::jmax(0.0f, 0.5f - 0.5f * std::cos(th * (float)flutes)); return c * std::sqrt(c); }
+    float edge(float th) const { return GR_R * (1.0f - fluteDepth * fl(th)); }
+    float h(float x, float y) const {
+        float r = std::sqrt(x * x + y * y);
+        if (r > SK_R) return -1.0f;
+        float e = juce::jlimit(0.0f, 1.0f, (SK_R - r) / 0.055f);
+        float hs = SK_H * std::sqrt(1.0f - (1.0f - e) * (1.0f - e));            /* the skirt's rounded rim */
+        float th = std::atan2(y, x), re = edge(th);
+        if (r > re + 0.016f) return hs;
+        float w = juce::jlimit(0.0f, 1.0f, (re + 0.016f - r) / 0.032f);
+        w = w * w * (3.0f - 2.0f * w);
+        float ch = juce::jlimit(0.0f, 1.0f, (r - (re - 0.11f)) / 0.11f);   /* the top's chamfer */
+        float top = GR_H + 0.09f * (1.0f - (r / GR_R) * (r / GR_R)) - 0.06f * ch * ch;
+        return hs + (top - hs) * w;
+    }
+};
+
+Image renderKnob(float d, int base)
+{
+    const float size = d + 26.0f, R = d * 0.5f;
+    const int N = (int)(size * SCALE);
+    Image img(Image::ARGB, N, N, true);
+    const float cx = size * 0.5f * SCALE, cy = (size * 0.5f - 2.0f) * SCALE, Rp = R * SCALE;
+    static const float AGE[4] = { 0.05f, 0.55f, 0.25f, 0.9f }, GLOSS[4] = { 1.0f, 0.85f, 1.15f, 0.62f };
+    const float age = AGE[base & 3], gloss = GLOSS[base & 3];
+    KnobShape K{ juce::jmax(18, (int)(d * 0.62f)), 0.05f };
+    const V3 L = v3n({ -0.55f, -0.66f, 0.72f }), V = { 0.0f, KS_, KC_ };
+    const V3 Hh = v3n({ L.x + V.x, L.y + V.y, L.z + V.z });
+    const V3 alb = { 0.016f + 0.026f * age, 0.015f + 0.015f * age, 0.014f + 0.005f * age };
+    Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+    for (int py = 0; py < N; py++)
+        for (int px = 0; px < N; px++) {
+            float ar = 0, ag = 0, ab = 0; int hits = 0;
+            for (int sy = 0; sy < 2; sy++)
+                for (int sx = 0; sx < 2; sx++) {
+                    float u = ((float)px + 0.25f + 0.5f * (float)sx - cx) / Rp, v = ((float)py + 0.25f + 0.5f * (float)sy - cy) / Rp;
+                    if (std::abs(u) > 1.02f) continue;
+                    /* the ray: P(t) = u e_u + v e_v + t d, e_v = (0, c, -s), d = (0, -s, -c) */
+                    auto P = [&](float t) { return V3{ u, v * KC_ - t * KS_, -v * KS_ - t * KC_ }; };
+                    float t0 = (-v * KS_ - (GR_H + 0.12f)) / KC_, t1 = (-v * KS_) / KC_;
+                    float tp = t0, tHit = 0.0f; bool found = false;
+                    for (float t = t0; t <= t1; t += 0.012f) {
+                        V3 q = P(t);
+                        if (q.z <= K.h(q.x, q.y)) { tHit = t; found = true; break; }
+                        tp = t;
+                    }
+                    if (!found) continue;
+                    for (int b = 0; b < 7; b++) {                   /* refined */
+                        float tm = 0.5f * (tp + tHit); V3 q = P(tm);
+                        if (q.z <= K.h(q.x, q.y)) tHit = tm; else tp = tm;
+                    }
+                    V3 q = P(tHit);
+                    const float e = 0.004f;
+                    float dx = (K.h(q.x + e, q.y) - K.h(q.x - e, q.y)) / (2 * e), dy = (K.h(q.x, q.y + e) - K.h(q.x, q.y - e)) / (2 * e);
+                    /* the resin's fine unevenness */
+                    juce::uint32 hsh = (juce::uint32)(px * 73856093) ^ (juce::uint32)(py * 19349663) ^ (juce::uint32)(base * 83492791);
+                    hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15;
+                    float jx = ((float)(hsh & 1023) / 1023.0f - 0.5f) * 0.016f, jy = ((float)((hsh >> 10) & 1023) / 1023.0f - 0.5f) * 0.016f;
+                    V3 n = v3n({ -dx + jx, -dy + jy, 1.0f });
+                    float r = std::sqrt(q.x * q.x + q.y * q.y), th = std::atan2(q.y, q.x), re = K.edge(th);
+                    /* occlusion: the skirt close round the grip, the flutes' hollows */
+                    float ao = 1.0f;
+                    if (r > re) ao *= 1.0f - 0.6f * std::exp(-(r - re) / 0.045f);
+                    else if (q.z < GR_H - 0.06f) ao *= 1.0f - 0.45f * K.fl(th);
+                    /* the grip's shadow on the skirt (toward the lamp, is there grip in the way?) */
+                    float sh = 1.0f;
+                    if (q.z < SK_H + 0.02f) {
+                        for (float k = 0.03f; k < 1.2f; k += 0.03f) {
+                            V3 s2 = { q.x + L.x * k, q.y + L.y * k, q.z + L.z * k };
+                            if (s2.z > GR_H + 0.12f) break;
+                            if (s2.z < K.h(s2.x, s2.y)) { sh = 0.25f; break; }
+                        }
+                    }
+                    float ndl = juce::jmax(0.0f, dot3(n, L)), ndv = juce::jmax(0.0f, dot3(n, V)), ndh = juce::jmax(0.0f, dot3(n, Hh));
+                    V3 Rv = { 2 * ndv * n.x - V.x, 2 * ndv * n.y - V.y, 2 * ndv * n.z - V.z };
+                    float fres = 0.04f + 0.96f * std::pow(1.0f - ndv, 5.0f);
+                    float env = 0.02f + 0.12f * juce::jmax(0.0f, Rv.z) * juce::jmax(0.0f, Rv.z) + 2.5f * std::pow(juce::jmax(0.0f, dot3(Rv, L)), 60.0f);
+                    float sharp = (std::pow(ndh, 90.0f) * 2.2f + std::pow(ndh, 400.0f) * 4.0f) * gloss * sh;
+                    float soft = std::pow(ndh, 12.0f) * 0.05f * gloss * sh;
+                    float light = 2.0f * ndl * sh * ao + 0.22f * (0.55f + 0.45f * n.z) * ao;
+                    float spec = (sharp + soft) * ao + fres * env * gloss * ao;
+                    float cr = alb.x * light + spec, cg = alb.y * light + spec * 0.99f, cb = alb.z * light + spec * 0.97f;
+                    ar += cr; ag += cg; ab += cb; hits++;
+                }
+            if (hits == 0) continue;
+            auto toS = [](float c) { c = c / (1.0f + c * 0.6f); return clamp8(255.0f * std::pow(juce::jmax(0.0f, c), 1.0f / 2.2f)); };
+            float a = (float)hits / 4.0f;
+            juce::PixelARGB pix(clamp8(255.0f * a), toS(ar / hits), toS(ag / hits), toS(ab / hits));
+            pix.premultiply();
+            *(juce::PixelARGB *)bd.getPixelPointer(px, py) = pix;
+        }
+    return img;
+}
+} // namespace
 
 Image knob(float d, juce::uint32 variant)
 {
     if (knobCache == nullptr) knobCache = new std::map<long, Image>();
+    if (knobBase == nullptr) knobBase = new std::map<long, Image>();
     auto &cache = *knobCache;
     int key = (int)std::lround(d * 10.0f);
     long ck = (long)key * 100000L + (long)(variant % 99991u);
     if (auto it = cache.find(ck); it != cache.end()) return it->second;
-    /* a field radio's knob: black phenolic, a flat skirt, a fluted grip above it and a slightly domed top; the lamp
-     * shows as a soft sheen on the top's upper left and a few lit flutes; each one aged its own way (a browner black,
-     * a duller gloss, a chip on the skirt, dust in the flutes) */
     Rng rv(variant * 2654435761u + 0x51EDu);
-    const float age = rv.next(), gloss = 0.75f + 0.5f * rv.next();
-    float size = d + 26.0f;
+    int base = (int)(rv.next() * 4.0f) & 3;
+    long bk = (long)key * 8L + base;
+    if (knobBase->find(bk) == knobBase->end()) (*knobBase)[bk] = renderKnob(d, base);
+    if (std::getenv("K37_KNOBDUMP")) {
+        juce::File f(juce::String("/tmp/kn/base_") + juce::String(key) + "_" + juce::String(base) + ".png");
+        f.deleteFile(); juce::FileOutputStream o(f); juce::PNGImageFormat().writeImageToStream((*knobBase)[bk], o);
+    }
+    const float size = d + 26.0f, R = d * 0.5f, cx = size * 0.5f, cy = size * 0.5f - 2.0f;
     Image img(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(SCALE));
-    float cx = size * 0.5f, cy = size * 0.5f - 2.0f, R = d * 0.5f;
-    auto blk = [&](float v) { return Colour(clamp8(v * (1.0f + 0.25f * age)), clamp8(v * (1.0f + 0.12f * age)), clamp8(v)); };
-    /* the skirt: a flat disc, wider than the grip */
-    juce::Path skirt; skirt.addEllipse(cx - R, cy - R, d, d);
-    juce::DropShadow(Colour(0xb0000000), 8, { 2, 5 }).drawForPath(g, skirt);
-    juce::ColourGradient sk(blk(42), cx - R * 0.6f, cy - R * 0.6f, blk(9), cx + R * 0.7f, cy + R * 0.7f, false);
-    g.setGradientFill(sk); g.fillPath(skirt);
-    g.setColour(Colour(0x50ffffff)); { juce::Path rim; rim.addCentredArc(cx, cy, R - 0.5f, R - 0.5f, 0.0f, -2.4f, -0.4f, true); g.strokePath(rim, juce::PathStrokeType(0.8f)); }
-    g.setColour(Colour(0xff050505)); g.drawEllipse(cx - R, cy - R, d, d, 0.7f);
-    if (rv.next() < 0.3f) {                                         /* a chip out of the skirt's edge */
-        float a = rv.next() * 2.0f * PI;
-        g.setColour(blk(60)); g.fillEllipse(cx + std::sin(a) * (R - 1.2f) - 1.2f, cy - std::cos(a) * (R - 1.2f) - 1.0f, 2.4f, 2.0f);
-    }
-    /* the grip: fluted, its flutes lit by the way they face the lamp */
-    const float rg = R * 0.74f;
-    juce::Path grip; grip.addEllipse(cx - rg, cy - rg, 2 * rg, 2 * rg);
-    juce::DropShadow(Colour(0xc0000000), 4, { 1, 3 }).drawForPath(g, grip);
-    g.setColour(blk(14)); g.fillPath(grip);
-    const int N = juce::jmax(14, (int)(rg * 1.1f));
-    for (int i = 0; i < N; i++) {
-        float a0 = 2.0f * PI * (float)i / (float)N, a1 = a0 + 2.0f * PI / (float)N;
-        float am = (a0 + a1) * 0.5f;
-        float L = 0.5f + 0.5f * std::cos(am - LIGHT);
-        float b = 10.0f + 62.0f * std::pow(L, 3.0f) * gloss;
-        juce::Path f; f.addPieSegment(juce::Rectangle<float>(cx - rg, cy - rg, 2 * rg, 2 * rg), a0 + 0.02f, a0 + (a1 - a0) * 0.55f, 0.78f);
-        g.setColour(blk(b)); g.fillPath(f);
-        if (rv.next() < 0.18f) {                                     /* dust caught in a flute */
-            g.setColour(Colour(0xffc9c4b6).withAlpha(0.25f + 0.25f * rv.next()));
-            float rr = rg * 0.9f;
-            g.fillEllipse(cx + std::sin(am) * rr - 0.4f, cy - std::cos(am) * rr - 0.4f, 0.8f, 0.8f);
-        }
-    }
-    /* the top: a shallow dome, its gloss a soft window of the lamp at the upper left */
-    const float rt = rg * 0.78f;
-    juce::Rectangle<float> top(cx - rt, cy - rt, 2 * rt, 2 * rt);
-    juce::ColourGradient tg(blk(34), top.getX(), top.getY(), blk(6), top.getRight(), top.getBottom(), false);
-    g.setGradientFill(tg); g.fillEllipse(top);
+    /* its shadows on the panel: tight where it stands, and long and soft away from the lamp */
     {
-        juce::Graphics::ScopedSaveState ss(g);
-        juce::Path tp; tp.addEllipse(top); g.reduceClipRegion(tp);
-        float hx = cx - rt * 0.38f, hy = cy - rt * 0.42f;
-        juce::ColourGradient hl(Colour(0xffffffff).withAlpha(0.20f * gloss), hx, hy, Colour(0x00ffffff), hx + rt * 0.75f, hy, true);
-        g.setGradientFill(hl); g.fillEllipse(hx - rt * 0.8f, hy - rt * 0.55f, rt * 1.6f, rt * 1.1f);
-        g.setColour(Colour(0xffffffff).withAlpha(0.32f * gloss));      /* the lamp itself, small and sharp */
-        g.fillEllipse(hx - rt * 0.16f, hy - rt * 0.09f, rt * 0.30f, rt * 0.17f);
-        for (int i = 0, n = 2 + (int)(rv.next() * 5.0f); i < n; i++) {   /* fine scuffs */
-            float a = rv.next() * 2.0f * PI, rr = rt * (0.2f + 0.7f * rv.next()), len = 0.2f + rv.next() * 0.5f;
-            juce::Path arc; arc.addCentredArc(cx, cy, rr, rr, 0.0f, a, a + len, true);
-            g.setColour(Colour(0xffffffff).withAlpha(0.04f + 0.05f * rv.next()));
-            g.strokePath(arc, juce::PathStrokeType(0.35f));
-        }
-        if (rv.next() < 0.35f) {                                        /* a thumb's print */
-            float fx = cx + rv.bi() * rt * 0.3f, fy = cy + rv.bi() * rt * 0.3f, fw = rt * 0.7f;
-            g.setColour(Colour(0x0cffffff));
-            for (float r = 1.0f; r < fw; r += 0.8f) g.drawEllipse(fx - r, fy - r * 0.8f, 2 * r, 1.6f * r, 0.25f);
-        }
+        juce::Path foot; foot.addEllipse(cx - R, cy - R * KC_, 2 * R, 2 * R * KC_);
+        juce::DropShadow(Colour(0x70000000), (int)(R * 0.7f), { (int)(R * 0.28f), (int)(R * 0.36f) }).drawForPath(g, foot);
+        juce::DropShadow(Colour(0xb0000000), 3, { 1, 2 }).drawForPath(g, foot);
     }
-    g.setColour(Colour(0x30ffffff)); { juce::Path rim; rim.addCentredArc(cx, cy, rt - 0.3f, rt - 0.3f, 0.0f, -2.5f, -0.5f, true); g.strokePath(rim, juce::PathStrokeType(0.6f)); }
+    g.drawImage((*knobBase)[bk], juce::Rectangle<float>(0, 0, size, size));
+    /* this knob's own life: dust on the skirt and in the flutes, now and then a print on the top */
+    const float tx = cx, ty = cy - GR_H * R * KS_, rt = GR_R * R * 0.86f;
+    for (int i = 0, n = 2 + (int)(rv.next() * 5.0f); i < n; i++) {
+        float a = rv.next() * 2.0f * PI, rr = R * (GR_R + 0.04f + (0.95f - GR_R) * rv.next()), sz = 0.18f + rv.next() * 0.22f;
+        g.setColour(Colour(0xffd8d4c6).withAlpha(0.20f + 0.35f * rv.next()));
+        g.fillEllipse(cx + std::cos(a) * rr - sz, cy + std::sin(a) * rr * KC_ - SK_H * R * KS_ - sz, 2 * sz, 2 * sz);
+    }
+    if (rv.next() < 0.45f) {
+        float fx = tx + rv.bi() * rt * 0.3f, fy = ty + rv.bi() * rt * 0.25f, fw = rt * (0.55f + 0.3f * rv.next());
+        juce::ColourGradient fp(Colour(0x14ffffff), fx, fy, Colour(0x00ffffff), fx + fw, fy, true);
+        g.setGradientFill(fp); g.fillEllipse(fx - fw, fy - fw * KC_ * 0.8f, 2 * fw, 1.6f * fw * KC_);
+        g.setColour(Colour(0x0affffff));
+        for (float r = 1.0f; r < fw; r += 0.75f) g.drawEllipse(fx - r, fy - r * 0.78f * KC_, 2 * r, 1.56f * r * KC_, 0.22f);
+    }
     cache[ck] = img;
     return img;
 }
@@ -423,22 +518,66 @@ void jewelLamp(juce::Graphics &g, juce::Point<float> c, float r, Colour col, flo
 /* a push button: a square black phenolic cap in a chrome-edged collar; down, it sits lower and its shadow shrinks */
 void pushButton(juce::Graphics &g, juce::Rectangle<float> r, bool down, juce::uint32 variant)
 {
+    /* a square black cap standing in a chrome-edged well: seen a little from the front, its top face, its front face
+     * (deeper when it is up), the lamp in a soft streak along its top edge */
     Rng rv(variant * 2654435761u + 77u);
-    auto col = r.expanded(2.4f);
-    g.setColour(Colour(0x90000000)); g.fillRoundedRectangle(col.translated(0.8f, 1.6f), 3.0f);
-    juce::ColourGradient cg(Colour(0xffb4b7bb), col.getX(), col.getY(), Colour(0xff26282b), col.getRight(), col.getBottom(), false);
-    cg.addColour(0.5, Colour(0xff5d6066));
-    g.setGradientFill(cg); g.fillRoundedRectangle(col, 3.0f);
-    g.setColour(Colour(0xff050505)); g.fillRoundedRectangle(r.expanded(0.6f), 2.2f);
-    auto cap = down ? r.reduced(0.8f).translated(0.4f, 0.8f) : r;
-    float age = rv.next();
+    const float age = rv.next();
     auto blk = [&](float v) { return Colour(clamp8(v * (1.0f + 0.25f * age)), clamp8(v * (1.0f + 0.12f * age)), clamp8(v)); };
-    juce::ColourGradient bg(blk(down ? 26.0f : 46.0f), cap.getX(), cap.getY(), blk(8.0f), cap.getRight(), cap.getBottom(), false);
-    g.setGradientFill(bg); g.fillRoundedRectangle(cap, 2.0f);
-    juce::ColourGradient sh(Colour(0x2cffffff), cap.getX(), cap.getY(), Colour(0x00ffffff), cap.getX(), cap.getCentreY(), false);
-    g.setGradientFill(sh); g.fillRoundedRectangle(cap.reduced(1.0f), 1.6f);
-    g.setColour(Colour(0x40ffffff)); g.drawLine(cap.getX() + 1.5f, cap.getY() + 0.7f, cap.getRight() - 1.5f, cap.getY() + 0.7f, 0.7f);
-    if (age > 0.6f) { g.setColour(Colour(0x12ffffff)); g.fillEllipse(cap.getCentreX() - 3, cap.getCentreY() - 2, 6, 4); }   /* (a thumb's shine) */
+    auto well = r.expanded(3.0f, 2.6f).withTrimmedBottom(-1.5f);
+    g.setColour(Colour(0x80000000)); g.fillRoundedRectangle(well.translated(0.8f, 1.8f), 3.5f);
+    juce::ColourGradient cg(Colour(0xffc4c7cb), well.getX(), well.getY(), Colour(0xff2a2c2f), well.getRight(), well.getBottom(), false);
+    cg.addColour(0.45, Colour(0xff6a6d73));
+    g.setGradientFill(cg); g.fillRoundedRectangle(well, 3.5f);
+    g.setColour(Colour(0xff030303)); g.fillRoundedRectangle(well.reduced(1.4f), 2.6f);
+    const float lift = down ? 1.2f : 3.6f;                                  /* how far it stands up */
+    auto top = r.withHeight(r.getHeight() - lift).translated(0.0f, down ? 1.0f : 0.0f);
+    juce::Rectangle<float> front(top.getX(), top.getBottom() - 2.0f, top.getWidth(), lift + 2.0f);
+    juce::ColourGradient fg(blk(14), 0, front.getY(), blk(4), 0, front.getBottom(), false);
+    g.setGradientFill(fg); g.fillRoundedRectangle(front, 2.0f);
+    g.setColour(Colour(0x1effffff)); g.drawLine(front.getX() + 2, front.getBottom() - 0.6f, front.getRight() - 2, front.getBottom() - 0.6f, 0.5f);
+    juce::ColourGradient tg(blk(40), top.getX(), top.getY(), blk(10), top.getRight(), top.getBottom(), false);
+    g.setGradientFill(tg); g.fillRoundedRectangle(top, 2.2f);
+    /* the gloss: the lamp along the top edge, fading; a faint second reflection low on the face */
+    juce::ColourGradient sh(Colour(0x55ffffff), top.getX() + top.getWidth() * 0.3f, top.getY(), Colour(0x00ffffff),
+                            top.getX() + top.getWidth() * 0.3f, top.getY() + top.getHeight() * 0.55f, false);
+    g.setGradientFill(sh); g.fillRoundedRectangle(top.reduced(1.2f, 0.8f), 1.8f);
+    g.setColour(Colour(0x90ffffff)); g.drawLine(top.getX() + 2.5f, top.getY() + 0.7f, top.getX() + top.getWidth() * 0.62f, top.getY() + 0.7f, 0.7f);
+    g.setColour(Colour(0xff020202)); g.drawRoundedRectangle(top, 2.2f, 0.5f);
+    if (age > 0.55f) {                                                     /* a thumb's dull patch, a speck of dust */
+        juce::ColourGradient th(Colour(0x16ffffff), top.getCentreX(), top.getCentreY(), Colour(0x00ffffff), top.getCentreX() + 6, top.getCentreY(), true);
+        g.setGradientFill(th); g.fillEllipse(top.getCentreX() - 6, top.getCentreY() - 3, 12, 6);
+    }
+    if (rv.next() < 0.5f) { g.setColour(Colour(0x80d8d4c6)); g.fillEllipse(top.getX() + 2 + rv.next() * (top.getWidth() - 4), top.getY() + 2 + rv.next() * 3, 0.7f, 0.7f); }
+}
+
+/* a black anodised name plate, riveted on: a brushed face, a bevelled edge lit at the top left */
+void namePlate(juce::Graphics &g, juce::Rectangle<float> pl, juce::uint32 variant)
+{
+    Rng rv(variant * 2654435761u + 91u);
+    g.setColour(Colour(0x80000000)); g.fillRoundedRectangle(pl.translated(1.2f, 2.2f).expanded(0.5f), 2.5f);
+    juce::ColourGradient bg(Colour(0xff2c2e27), pl.getX(), pl.getY(), Colour(0xff0a0b08), pl.getRight(), pl.getBottom(), false);
+    g.setGradientFill(bg); g.fillRoundedRectangle(pl, 2.5f);
+    auto face = pl.reduced(1.3f);
+    juce::ColourGradient fg(Colour(0xff1b1c17), face.getX(), face.getY(), Colour(0xff121310), face.getRight(), face.getBottom(), false);
+    g.setGradientFill(fg); g.fillRoundedRectangle(face, 1.8f);
+    {   /* the brushing */
+        juce::Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(face.toNearestInt());
+        for (float y = face.getY(); y < face.getBottom(); y += 0.6f) {
+            g.setColour((rv.next() < 0.5f ? Colour(0xffffffff) : Colour(0xff000000)).withAlpha(0.03f + 0.03f * rv.next()));
+            g.drawHorizontalLine((int)y, face.getX(), face.getRight());
+        }
+        juce::ColourGradient sheen(Colour(0x22ffffff), face.getX(), face.getY(), Colour(0x00ffffff), face.getX() + face.getWidth() * 0.5f, face.getBottom(), false);
+        g.setGradientFill(sheen); g.fillRect(face);
+    }
+    g.setColour(Colour(0x48ffffff)); g.drawLine(pl.getX() + 2.5f, pl.getY() + 0.6f, pl.getRight() - 2.5f, pl.getY() + 0.6f, 0.7f);
+    g.setColour(Colour(0x30ffffff)); g.drawLine(pl.getX() + 0.6f, pl.getY() + 2.5f, pl.getX() + 0.6f, pl.getBottom() - 2.5f, 0.6f);
+    for (float rx : { pl.getX() + 4.8f, pl.getRight() - 4.8f }) {          /* the rivets */
+        float ry = pl.getCentreY();
+        g.setColour(Colour(0x90000000)); g.fillEllipse(rx - 1.6f, ry - 1.2f, 3.6f, 3.6f);
+        juce::ColourGradient rg(Colour(0xffe2e4dc), rx - 1.0f, ry - 1.1f, Colour(0xff3a3b34), rx + 1.3f, ry + 1.5f, true);
+        g.setGradientFill(rg); g.fillEllipse(rx - 1.8f, ry - 1.8f, 3.6f, 3.6f);
+    }
 }
 
 /* the case's carrying handle on a side rail: a bent steel bar in two blocks, its paint worn where the hand goes */

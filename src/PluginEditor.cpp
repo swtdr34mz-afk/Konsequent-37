@@ -67,20 +67,20 @@ Knob::Knob(Panel &p, int pr, juce::String l, int s) : Control(p, pr, std::move(l
 
 void Knob::paint(juce::Graphics &g)
 {
+    /* the pointer: a white line filled into a groove across the knob's top, as seen at the knob's slight angle */
     float d = diameter(), R = d * 0.5f, ring = d + 14.0f;
-    float cx = (float)getWidth() * 0.5f, cy = ring * 0.5f + 1.0f;
+    float cx = (float)getWidth() * 0.5f, cy = ring * 0.5f + 1.0f - ks_art::KNOB_TOP * R * ks_art::KNOB_SIN;
     float a = -0.75f * PI + 1.5f * PI * (value() / ks_param_max(index()));
-    float rc = R * (size ? 0.64f : 0.6f);
-    float sx = std::sin(a), sy = -std::cos(a);
-    g.setColour(juce::Colours::black.withAlpha(0.7f));
-    g.drawLine(cx + sx * (rc + 1.5f) + 0.6f, cy + sy * (rc + 1.5f) + 0.8f, cx + sx * (R - 1.0f) + 0.6f, cy + sy * (R - 1.0f) + 0.8f, 2.6f);
-    /* the pointer's paint: not every one as fresh (a little worn, a shade warmer) */
+    float sx = std::sin(a), sy = -std::cos(a) * ks_art::KNOB_COS;
+    float r0 = R * ks_art::KNOB_GRIP * 0.22f, r1 = R * ks_art::KNOB_GRIP * 0.80f;
     juce::uint32 v = (juce::uint32)(label.hashCode() ^ (getX() * 31 + getY())) * 2654435761u;
-    float wear = (float)((v >> 8) & 255) / 255.0f;
-    g.setColour(Colour(0xfff7f7f5).interpolatedWith(Colour(0xffe9e2d2), wear * 0.6f).withAlpha(0.86f + 0.14f * (1.0f - wear)));
-    g.drawLine(cx + sx * (rc + 1.5f), cy + sy * (rc + 1.5f), cx + sx * (R - 1.0f), cy + sy * (R - 1.0f), size == 2 ? 2.6f : 2.1f);
-    g.setColour(Colour(0x55000000));
-    g.fillEllipse(cx + sx * (rc - 3.2f) - 1.3f, cy + sy * (rc - 3.2f) - 1.3f, 2.6f, 2.6f);
+    float wear = (float)((v >> 8) & 255) / 255.0f, w = size == 2 ? 2.6f : 2.0f;
+    g.setColour(juce::Colours::black.withAlpha(0.75f));                       /* the groove */
+    g.drawLine(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1, w + 1.4f);
+    g.setColour(Colour(0xfff4f1e6).interpolatedWith(Colour(0xffd9cfb4), wear * 0.7f).withAlpha(0.88f + 0.12f * (1.0f - wear)));
+    g.drawLine(cx + sx * r0, cy + sy * r0 + 0.3f, cx + sx * r1, cy + sy * r1 + 0.3f, w);
+    g.setColour(Colour(0x40ffffff));                                         /* (the paint's edge toward the lamp) */
+    g.drawLine(cx + sx * r0 - 0.4f, cy + sy * r0 - 0.2f, cx + sx * r1 - 0.4f, cy + sy * r1 - 0.2f, 0.6f);
 }
 
 void Knob::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = value(); begin(); }
@@ -630,18 +630,29 @@ void Panel::paint(juce::Graphics &g)
         auto &m = modules[i];
         /* a frame in white paint (a little worn), the section's name on a black plate riveted over its top line */
         juce::Rectangle<float> fr((float)m.x + 7.0f, (float)m.y + 9.0f, (float)m.w - 14.0f, (float)m.h - 9.0f);
-        g.setColour(Colour(0xffe2dfcf).withAlpha(0.42f)); g.drawRoundedRectangle(fr, 6.0f, 1.3f);
+        g.setColour(Colour(0x40000000)); g.drawRoundedRectangle(fr.translated(0.4f, 0.7f), 6.0f, 1.3f);   /* (the paint's thickness) */
+        g.setColour(Colour(0xffe2dfcf).withAlpha(0.46f)); g.drawRoundedRectangle(fr, 6.0f, 1.3f);
+        {   /* where the paint has chipped off the line: small gaps in the olive */
+            juce::Path fp; fp.addRoundedRectangle(fr, 6.0f);
+            juce::PathFlatteningIterator it(fp);
+            juce::uint32 sd = (juce::uint32)m.title.hashCode() * 2654435761u;
+            float acc = 0;
+            while (it.next()) {
+                float dxl = it.x2 - it.x1, dyl = it.y2 - it.y1, len = std::sqrt(dxl * dxl + dyl * dyl);
+                for (float t = 0; t < len; t += 3.0f) {
+                    acc += 3.0f; sd = sd * 1664525u + 1013904223u;
+                    if ((sd >> 24) < 14) {
+                        float f = len > 0 ? t / len : 0, px = it.x1 + dxl * f, py = it.y1 + dyl * f, cw = 0.8f + (float)((sd >> 16) & 7) * 0.35f;
+                        g.setColour(Colour(0xff4b4f38)); g.fillEllipse(px - cw, py - 0.9f, 2 * cw, 1.8f);
+                    }
+                }
+            }
+        }
         auto hf = F.heading(11.5f);
         float tw = juce::GlyphArrangement::getStringWidth(hf, m.title);
         float cx = (float)m.x + (float)m.w * 0.5f, hy = (float)m.y + 9.0f;
-        juce::Rectangle<float> pl(cx - tw * 0.5f - 12.0f, hy - 10.0f, tw + 24.0f, 20.0f);
-        g.setColour(Colour(0x70000000)); g.fillRoundedRectangle(pl.translated(1.0f, 2.0f), 2.5f);
-        g.setColour(Colour(0xff111209)); g.fillRoundedRectangle(pl, 2.5f);
-        g.setColour(Colour(0x26ffffff)); g.drawLine(pl.getX() + 2, pl.getY() + 0.8f, pl.getRight() - 2, pl.getY() + 0.8f, 0.7f);
-        for (float rx : { pl.getX() + 4.5f, pl.getRight() - 4.5f }) {      /* (its rivets) */
-            juce::ColourGradient rg(Colour(0xffb8bab0), rx - 1.0f, hy - 1.0f, Colour(0xff35362f), rx + 1.5f, hy + 1.5f, true);
-            g.setGradientFill(rg); g.fillEllipse(rx - 1.7f, hy - 1.7f, 3.4f, 3.4f);
-        }
+        juce::Rectangle<float> pl(cx - tw * 0.5f - 13.0f, hy - 10.0f, tw + 26.0f, 20.0f);
+        namePlate(g, pl, (juce::uint32)m.title.hashCode());
         g.setColour(C_WHITE);
         g.setFont(hf);
         g.drawText(m.title, juce::Rectangle<float>(cx - tw * 0.5f - 4, hy - 8, tw + 8, 16), juce::Justification::centred);
@@ -668,6 +679,17 @@ void Panel::paint(juce::Graphics &g)
             g.setColour(C_TEXT);
             g.drawText(t.second, juce::Rectangle<float>(t.first.x - 70, t.first.y - 7, 140, 14), juce::Justification::centred);
         }
+    }
+    /* the display windows: a black frame screwed to the panel round each (the windows themselves draw on top) */
+    for (auto *win : { (juce::Component *)&display, (juce::Component *)&seqScreen }) {
+        auto fr = win->getBounds().toFloat().expanded(9.0f, 8.0f);
+        g.setColour(Colour(0x90000000)); g.fillRoundedRectangle(fr.translated(1.5f, 2.5f), 5.0f);
+        juce::ColourGradient fg(Colour(0xff2b2d25), fr.getX(), fr.getY(), Colour(0xff0c0d0a), fr.getRight(), fr.getBottom(), false);
+        g.setGradientFill(fg); g.fillRoundedRectangle(fr, 5.0f);
+        g.setColour(Colour(0x40ffffff)); g.drawLine(fr.getX() + 4, fr.getY() + 0.7f, fr.getRight() - 4, fr.getY() + 0.7f, 0.8f);
+        g.setColour(Colour(0xff050505)); g.drawRoundedRectangle(fr, 5.0f, 0.8f);
+        for (auto c : { fr.getTopLeft(), fr.getTopRight(), fr.getBottomLeft(), fr.getBottomRight() })
+            screw(g, { c.x + (c.x < fr.getCentreX() ? 5.0f : -5.0f), c.y + (c.y < fr.getCentreY() ? 4.5f : -4.5f) }, 2.6f, c.x * 0.03f + c.y * 0.05f);
     }
     grime.paint(g);                          /* the dust and the smudges: on the paint, under the knobs */
     for (auto *k : knobs) paintKnob(g, *k);
