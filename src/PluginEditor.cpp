@@ -9,7 +9,7 @@ using namespace ks_ui;
 using juce::Colour;
 
 namespace {
-const Colour C_TEXT(0xffe4e2d6), C_DIM(0xffa9aa96), C_WHITE(0xfff3f1e6), C_OLED(0xff8ff59c);   /* (white paint on olive; a green phosphor) */
+const Colour C_TEXT(0xffe0e2e6), C_DIM(0xff9a9ea6), C_WHITE(0xfff4f6f8), C_OLED(0xffa9e2ff);   /* (white print; an ice blue display) */
 constexpr float PI = 3.14159265f;
 }
 
@@ -77,7 +77,8 @@ void Knob::paint(juce::Graphics &g)
     float wear = (float)((v >> 8) & 255) / 255.0f, w = size == 2 ? 2.6f : 2.0f;
     g.setColour(juce::Colours::black.withAlpha(0.75f));                       /* the groove */
     g.drawLine(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1, w + 1.4f);
-    g.setColour(Colour(0xfff4f1e6).interpolatedWith(Colour(0xffd9cfb4), wear * 0.7f).withAlpha(0.88f + 0.12f * (1.0f - wear)));
+    if (cap == 1) g.setColour(Colour(0xff1c1b19).withAlpha(0.9f));            /* (on a cream cap the line is black) */
+    else g.setColour(Colour(0xfff4f1e6).interpolatedWith(Colour(0xffd9cfb4), wear * 0.7f).withAlpha(0.88f + 0.12f * (1.0f - wear)));
     g.drawLine(cx + sx * r0, cy + sy * r0 + 0.3f, cx + sx * r1, cy + sy * r1 + 0.3f, w);
     g.setColour(Colour(0x40ffffff));                                         /* (the paint's edge toward the lamp) */
     g.drawLine(cx + sx * r0 - 0.4f, cy + sy * r0 - 0.2f, cx + sx * r1 - 0.4f, cy + sy * r1 - 0.2f, 0.6f);
@@ -125,38 +126,47 @@ void Button::paint(juce::Graphics &g)
 {
     bool on = isLit();
     if (blink && blink()) on = (panel.blinkPhase / 8) % 2 == 0;
-    const auto variant = (juce::uint32)(label.hashCode() ^ (getX() * 131 + getY()));
-    const float cx = (float)getWidth() * 0.5f;
-    float labelY = 25.0f;
-    if (kind == SWITCH || kind == RADIO) {
-        /* a chrome toggle, thrown up for on, its pilot lamp beside it */
-        juce::Point<float> c(cx - 5.0f, 12.0f);
-        ks_art::toggleMount(g, c, 5.6f, variant);
-        ks_art::toggleBat(g, c, on ? juce::Point<float>(0.05f, -0.95f) : juce::Point<float>(0.05f, 0.95f), 10.5f, variant);
-        ks_art::jewelLamp(g, { cx + 15.0f, 12.0f }, 3.4f, panel.amber, on ? 1.0f : 0.0f, variant);
+    auto ac = panel.amber;
+    juce::Rectangle<float> b(((float)getWidth() - 34.0f) * 0.5f, 4.0f, 34.0f, 17.0f);
+    const float rad = 3.0f;
+    g.setColour(Colour(0xff040405)); g.fillRoundedRectangle(b.expanded(1.8f), rad + 1.5f);
+    g.setColour(Colour(0x22ffffff)); g.drawLine(b.getX() - 1, b.getBottom() + 2.1f, b.getRight() + 1, b.getBottom() + 2.1f, 0.8f);
+    if (on) {
+        for (int i = 4; i >= 1; i--) {
+            g.setColour(ac.withAlpha(0.09f + 0.05f * (float)(4 - i)));
+            g.fillRoundedRectangle(b.expanded((float)i * 0.9f + 0.6f), rad + (float)i);
+        }
+        juce::ColourGradient body(Colour(0xffffffff).interpolatedWith(ac, 0.4f), b.getCentreX(), b.getCentreY(), ac.darker(0.2f), b.getRight(), b.getBottom(), true);
+        g.setGradientFill(body); g.fillRoundedRectangle(b, rad);
+        g.setColour(Colour(0x80ffffff)); g.drawLine(b.getX() + 2, b.getY() + 1.0f, b.getRight() - 2, b.getY() + 1.0f, 0.8f);
     } else {
-        /* a square push button; ACTION ones with a lamp when they hold a state (KNOB SHIFT) */
-        juce::Rectangle<float> b(cx - 13.0f, 4.0f, 26.0f, 15.0f);
-        bool down = kind == ACTION && on;
-        if (kind == ACTION && lit) b = b.translated(-6.0f, 0.0f);
-        ks_art::pushButton(g, b, down, variant);
-        if (kind == ACTION && lit) ks_art::jewelLamp(g, { b.getRight() + 11.0f, b.getCentreY() }, 3.2f, panel.amber, on ? 1.0f : 0.0f, variant);
-        labelY = b.getBottom() + 5.0f;
+        /* unlit: a dark rubber cap, the amber lens just showing; each cap a little different (worn shinier, dustier) */
+        juce::uint32 h = (juce::uint32)(label.hashCode() ^ (getX() * 131 + getY())) * 2654435761u;
+        float var = (float)((h >> 9) & 255) / 255.0f - 0.5f;
+        juce::ColourGradient body(Colour(0xff36332e).withMultipliedBrightness(1.0f + 0.12f * var), 0, b.getY(),
+                                  Colour(0xff1a1918).withMultipliedBrightness(1.0f + 0.10f * var), 0, b.getBottom(), false);
+        g.setGradientFill(body); g.fillRoundedRectangle(b, rad);
+        g.setColour(ac.withAlpha(0.10f)); g.fillRoundedRectangle(b.reduced(5.0f, 5.0f), 1.5f);
+        juce::ColourGradient sheen(Colour(0xffffffff).withAlpha(0.10f + 0.07f * var), 0, b.getY(), Colour(0x00ffffff), 0, b.getCentreY(), false);
+        g.setGradientFill(sheen); g.fillRoundedRectangle(b.reduced(1.0f, 0.5f), rad);
+        g.setColour(Colour(0x40ffffff)); g.drawLine(b.getX() + 2, b.getY() + 0.8f, b.getRight() - 2, b.getY() + 0.8f, 0.7f);
+        if (var > 0.25f) {                     /* (a thumb's shine in the middle of a much-pressed cap) */
+            juce::ColourGradient th(Colour(0x14ffffff), b.getCentreX(), b.getCentreY(), Colour(0x00ffffff), b.getCentreX() + b.getWidth() * 0.4f, b.getCentreY(), true);
+            g.setGradientFill(th); g.fillRoundedRectangle(b.reduced(2.0f), rad);
+        }
     }
+    g.setColour(Colour(0xff020202)); g.drawRoundedRectangle(b, rad, 0.8f);
     g.setFont(Fonts::get().label(10.5f));
     if (kind == CYCLE && showValue) {
         g.setColour(C_TEXT);
-        g.drawFittedText(label, 0, (int)labelY - 2, getWidth(), 15, juce::Justification::centredTop, 1, 0.7f);
-        juce::Rectangle<float> win(4.0f, labelY + 13.0f, (float)getWidth() - 8.0f, 14.0f);   /* the value in a small dark window */
-        g.setColour(Colour(0xff0b0c08)); g.fillRoundedRectangle(win, 2.0f);
-        g.setColour(Colour(0x30ffffff)); g.drawLine(win.getX() + 2, win.getBottom() + 0.6f, win.getRight() - 2, win.getBottom() + 0.6f, 0.6f);
-        g.setFont(Fonts::get().oled(10.0f * Fonts::printScale));
-        g.setColour(panel.amber);
-        g.drawFittedText(ksValueText(index(), value()), win.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText(label, 0, (int)b.getBottom() + 3, getWidth(), 15, juce::Justification::centredTop, 1, 0.7f);
+        g.setFont(Fonts::get().oled(10.5f * Fonts::printScale));   /* (the value as large as the print) */
+        g.setColour(panel.amber.brighter(0.2f));
+        g.drawFittedText(ksValueText(index(), value()), 0, (int)b.getBottom() + 18, getWidth(), 15, juce::Justification::centredTop, 1, 0.6f);
         return;
     }
-    g.setColour(on ? C_WHITE : C_TEXT);
-    g.drawFittedText(label, 0, (int)labelY, getWidth(), 16, juce::Justification::centredTop, 1, 0.7f);
+    g.setColour(on ? C_WHITE : Colour(0xffb4b6b9));
+    g.drawFittedText(label, 0, (int)b.getBottom() + 3, getWidth(), 16, juce::Justification::centredTop, 1, 0.7f);
 }
 
 void Button::mouseDown(const juce::MouseEvent &e)
@@ -188,7 +198,16 @@ void LedRow::paint(juce::Graphics &g)
         g.setFont(Fonts::get().label(10.5f));
         g.setColour(i == sel ? C_WHITE : C_DIM);
         g.drawFittedText(names[(size_t)i], juce::Rectangle<float>(cx - cw * 0.5f, -1, cw, 15).toNearestInt(), juce::Justification::centred, 1, 0.6f);
-        ks_art::jewelLamp(g, { cx, 21.5f }, 3.4f, panel.amber, i == sel ? 1.0f : 0.0f, (juce::uint32)(getX() * 7 + i * 131 + getY()));
+        juce::Rectangle<float> led(cx - 4.5f, 17.0f, 9.0f, 9.0f);
+        g.setColour(Colour(0xff050505)); g.fillEllipse(led.expanded(1.5f));
+        if (i == sel) {
+            for (int r = 5; r >= 1; r--) { g.setColour(panel.amber.withAlpha(0.08f)); g.fillEllipse(led.expanded((float)r)); }
+            juce::ColourGradient lg(panel.amber.brighter(0.8f), cx - 1, led.getY() + 2, panel.amber.darker(0.1f), cx, led.getBottom(), true);
+            g.setGradientFill(lg); g.fillEllipse(led);
+        } else {
+            g.setColour(panel.amber.withMultipliedBrightness(0.22f)); g.fillEllipse(led);
+            g.setColour(Colour(0x30ffffff)); g.fillEllipse(led.reduced(3.0f).translated(-1, -1));
+        }
     }
 }
 void LedRow::mouseDown(const juce::MouseEvent &e)
@@ -327,6 +346,7 @@ void Panel::touched(int i) { lastTouched = i; touchedAt = juce::Time::getMillise
 Knob *Panel::knob(int param, const char *label, int x, int y, int size)
 {
     auto *k = new Knob(*this, param, label, size);
+    k->cap = modules.empty() ? 0 : sectionCap(modules.back().title);
     float d = k->diameter();
     int w = std::max(66, (int)d + 28), h = (int)d + 14 + 18;
     controls.emplace_back(k); addAndMakeVisible(k); knobs.push_back(k);
@@ -533,6 +553,26 @@ void Panel::build()
     grime.setBounds(0, 0, W, H);            /* (painted on the face, under the knobs and switches: never over them) */
 }
 
+/* each section its colour: the knobs' caps and the lines either side of its name */
+juce::Colour ks_ui::sectionColour(const juce::String &t)
+{
+    if (t.startsWith("OSC")) return Colour(0xffe9e1cc);                     /* cream */
+    if (t == "MIXER") return Colour(0xffe9e1cc);
+    if (t == "FILTER") return Colour(0xffc8352b);                            /* red */
+    if (t.startsWith("ENVELOPE") || t.startsWith("EG")) return Colour(0xff3d78c4);   /* blue */
+    if (t == "REVERB") return Colour(0xff3d78c4);
+    if (t.startsWith("MOD")) return Colour(0xff9aa0a8);                      /* grey */
+    return Colour(0xff6d7178);                                               /* the rest: dark grey */
+}
+int ks_ui::sectionCap(const juce::String &t)
+{
+    if (t.startsWith("OSC") || t == "MIXER") return 1;
+    if (t == "FILTER") return 2;
+    if (t.startsWith("ENVELOPE") || t.startsWith("EG") || t == "REVERB") return 3;
+    if (t.startsWith("MOD")) return 4;
+    return 0;
+}
+
 /* a knob's fixed parts: its scale, its body and its label */
 void Panel::paintKnob(juce::Graphics &g, Knob &k)
 {
@@ -546,7 +586,7 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
         float a = -0.75f * PI + 1.5f * PI * (float)i / (float)n;
         bool major = step || i == 0 || i == 10 || i == 5;
         float r0 = ring * 0.5f - (major ? 5.0f : 3.5f), r1 = ring * 0.5f;
-        g.setColour(major ? Colour(0xffe9e6d6) : Colour(0xffb6b49e));
+        g.setColour(major ? Colour(0xffdcdee2) : Colour(0xff8a8e94));
         g.drawLine(cx + std::sin(a) * r0, cy - std::cos(a) * r0, cx + std::sin(a) * r1, cy - std::cos(a) * r1, major ? 1.4f : 1.0f);
         if (step && i < (int)k.stepLabels.size()) {     /* a rotary switch's positions */
             float rr = r1 + 11.0f;
@@ -562,7 +602,7 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
         if (k.minText.isNotEmpty()) g.drawText(k.minText, juce::Rectangle<float>(cx - rr - 30, cy + rr * 0.42f - 1, 28, 13), juce::Justification::right);
         if (k.maxText.isNotEmpty()) g.drawText(k.maxText, juce::Rectangle<float>(cx + rr + 2, cy + rr * 0.42f - 1, 32, 13), juce::Justification::left);
     }
-    auto img = ks_art::knob(d, (juce::uint32)(k.label.hashCode() ^ (k.getX() * 31 + k.getY())));
+    auto img = ks_art::knob(d, (juce::uint32)(k.label.hashCode() ^ (k.getX() * 31 + k.getY())), k.cap);
     float size = d + 26.0f;
     g.drawImage(img, juce::Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
     bool alt = k.alt >= 0 && shift;
@@ -593,8 +633,6 @@ void Panel::paint(juce::Graphics &g)
         screw(g, { (float)CHEEK + 12.0f, y }, 4.6f, 0.4f + y * 0.01f);
         screw(g, { (float)(W - CHEEK) - 12.0f, y }, 4.6f, 1.1f - y * 0.013f);
     }
-    handle(g, { 0, 0, (float)CHEEK, (float)H }, 250.0f, 690.0f);          /* (the case's carrying handles) */
-    handle(g, { (float)(W - CHEEK), 0, (float)CHEEK, (float)H }, 250.0f, 690.0f);
     auto &F = Fonts::get();
     /* the header: the name, set in wide caps, and what it is */
     auto brand = F.heading(34.0f).withExtraKerningFactor(0.30f);
@@ -605,14 +643,7 @@ void Panel::paint(juce::Graphics &g)
     g.setColour(C_WHITE); g.drawText(nm, 66, 24, 520, 44, juce::Justification::left);
     auto numf = F.heading(34.0f).withExtraKerningFactor(0.10f);
     g.setFont(numf);
-    {   /* the number: stencilled in yellow on a black plate */
-        float numw = juce::GlyphArrangement::getStringWidth(numf, num);
-        juce::Rectangle<float> pl((float)(66 + (int)nw + 6), 23.0f, numw + 14.0f, 44.0f);
-        g.setColour(Colour(0x70000000)); g.fillRoundedRectangle(pl.translated(1, 2), 3.0f);
-        g.setColour(Colour(0xff131410)); g.fillRoundedRectangle(pl, 3.0f);
-        g.setColour(Colour(0x22ffffff)); g.drawRoundedRectangle(pl.reduced(0.5f), 3.0f, 0.7f);
-        g.setColour(Colour(0xffe3c65c)); g.drawText(num, pl, juce::Justification::centred);
-    }
+    g.setColour(amber); g.drawText(num, 66 + (int)nw + 12, 24, 80, 44, juce::Justification::left);
     float lx = 66 + nw + 12 + juce::GlyphArrangement::getStringWidth(numf, num) + 22;
     g.setColour(C_DIM); g.drawLine(lx, 30, lx, 62, 1.0f);
     g.setColour(C_TEXT);
@@ -628,31 +659,17 @@ void Panel::paint(juce::Graphics &g)
     /* the sections */
     for (size_t i = 0; i < modules.size(); i++) {
         auto &m = modules[i];
-        /* a frame in white paint (a little worn), the section's name on a black plate riveted over its top line */
-        juce::Rectangle<float> fr((float)m.x + 7.0f, (float)m.y + 9.0f, (float)m.w - 14.0f, (float)m.h - 9.0f);
-        g.setColour(Colour(0x40000000)); g.drawRoundedRectangle(fr.translated(0.4f, 0.7f), 6.0f, 1.3f);   /* (the paint's thickness) */
-        g.setColour(Colour(0xffe2dfcf).withAlpha(0.46f)); g.drawRoundedRectangle(fr, 6.0f, 1.3f);
-        {   /* where the paint has chipped off the line: small gaps in the olive */
-            juce::Path fp; fp.addRoundedRectangle(fr, 6.0f);
-            juce::PathFlatteningIterator it(fp);
-            juce::uint32 sd = (juce::uint32)m.title.hashCode() * 2654435761u;
-            float acc = 0;
-            while (it.next()) {
-                float dxl = it.x2 - it.x1, dyl = it.y2 - it.y1, len = std::sqrt(dxl * dxl + dyl * dyl);
-                for (float t = 0; t < len; t += 3.0f) {
-                    acc += 3.0f; sd = sd * 1664525u + 1013904223u;
-                    if ((sd >> 24) < 14) {
-                        float f = len > 0 ? t / len : 0, px = it.x1 + dxl * f, py = it.y1 + dyl * f, cw = 0.8f + (float)((sd >> 16) & 7) * 0.35f;
-                        g.setColour(Colour(0xff4b4f38)); g.fillEllipse(px - cw, py - 0.9f, 2 * cw, 1.8f);
-                    }
-                }
-            }
-        }
+        juce::Rectangle<float> plate((float)m.x + 5.0f, (float)m.y + 20.0f, (float)m.w - 10.0f, (float)m.h - 20.0f);
+        g.setColour(Colour(m.edit ? 0x30000000 : 0x22000000)); g.fillRoundedRectangle(plate, 4.0f);
+        g.setColour(Colour(0x3a000000)); g.drawRoundedRectangle(plate, 4.0f, 1.0f);
+        g.setColour(Colour(0x16ffffff)); g.drawLine(plate.getX() + 4, plate.getBottom() + 0.5f, plate.getRight() - 4, plate.getBottom() + 0.5f, 1.0f);
         auto hf = F.heading(11.5f);
         float tw = juce::GlyphArrangement::getStringWidth(hf, m.title);
         float cx = (float)m.x + (float)m.w * 0.5f, hy = (float)m.y + 9.0f;
-        juce::Rectangle<float> pl(cx - tw * 0.5f - 13.0f, hy - 10.0f, tw + 26.0f, 20.0f);
-        namePlate(g, pl, (juce::uint32)m.title.hashCode());
+        auto col = sectionColour(m.title);                    /* the section's colour, as its knobs' caps */
+        g.setColour(col.withAlpha(0.85f));
+        g.fillRoundedRectangle((float)m.x + 12, hy - 1.2f, cx - tw * 0.5f - 8 - ((float)m.x + 12), 2.4f, 1.2f);
+        g.fillRoundedRectangle(cx + tw * 0.5f + 8, hy - 1.2f, (float)(m.x + m.w) - 12 - (cx + tw * 0.5f + 8), 2.4f, 1.2f);
         g.setColour(C_WHITE);
         g.setFont(hf);
         g.drawText(m.title, juce::Rectangle<float>(cx - tw * 0.5f - 4, hy - 8, tw + 8, 16), juce::Justification::centred);
@@ -661,7 +678,8 @@ void Panel::paint(juce::Graphics &g)
     for (auto &m : modules) {
         if (m.title == "ENVELOPE GENERATORS" || m.title == "OSCILLATORS") {
             float y = m.title == "OSCILLATORS" ? (float)m.y + 170.0f : (float)m.y + 250.0f;
-            g.setColour(Colour(0xffe2dfcf).withAlpha(0.28f)); g.drawLine((float)m.x + 20, y, (float)(m.x + m.w) - 20, y, 1.0f);
+            g.setColour(Colour(0x90000000)); g.drawLine((float)m.x + 16, y, (float)(m.x + m.w) - 16, y, 1.0f);
+            g.setColour(Colour(0x14ffffff)); g.drawLine((float)m.x + 16, y + 1, (float)(m.x + m.w) - 16, y + 1, 1.0f);
         }
     }
     /* the EDIT band's title */
@@ -679,17 +697,6 @@ void Panel::paint(juce::Graphics &g)
             g.setColour(C_TEXT);
             g.drawText(t.second, juce::Rectangle<float>(t.first.x - 70, t.first.y - 7, 140, 14), juce::Justification::centred);
         }
-    }
-    /* the display windows: a black frame screwed to the panel round each (the windows themselves draw on top) */
-    for (auto *win : { (juce::Component *)&display, (juce::Component *)&seqScreen }) {
-        auto fr = win->getBounds().toFloat().expanded(9.0f, 8.0f);
-        g.setColour(Colour(0x90000000)); g.fillRoundedRectangle(fr.translated(1.5f, 2.5f), 5.0f);
-        juce::ColourGradient fg(Colour(0xff2b2d25), fr.getX(), fr.getY(), Colour(0xff0c0d0a), fr.getRight(), fr.getBottom(), false);
-        g.setGradientFill(fg); g.fillRoundedRectangle(fr, 5.0f);
-        g.setColour(Colour(0x40ffffff)); g.drawLine(fr.getX() + 4, fr.getY() + 0.7f, fr.getRight() - 4, fr.getY() + 0.7f, 0.8f);
-        g.setColour(Colour(0xff050505)); g.drawRoundedRectangle(fr, 5.0f, 0.8f);
-        for (auto c : { fr.getTopLeft(), fr.getTopRight(), fr.getBottomLeft(), fr.getBottomRight() })
-            screw(g, { c.x + (c.x < fr.getCentreX() ? 5.0f : -5.0f), c.y + (c.y < fr.getCentreY() ? 4.5f : -4.5f) }, 2.6f, c.x * 0.03f + c.y * 0.05f);
     }
     grime.paint(g);                          /* the dust and the smudges: on the paint, under the knobs */
     for (auto *k : knobs) paintKnob(g, *k);

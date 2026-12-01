@@ -13,10 +13,10 @@ constexpr float SCALE = 2.0f;            /* the images' pixels per panel unit */
  * sits higher by its height x KNOB_SIN and is a circle squashed by KNOB_COS (the pointer is drawn on it) */
 constexpr float KNOB_GRIP = 0.76f, KNOB_TOP = 0.62f, KNOB_SIN = 0.375f, KNOB_COS = 0.927f;
 
-juce::Image panel(int w, int h);         /* the face: olive drab wrinkle paint, lit from the top left */
+juce::Image panel(int w, int h);         /* the face: graphite brushed aluminium, lit from the top left */
 juce::Image sidePlate(int w, int h, bool right);
-juce::Image woodCheek(int w, int h, bool right);   /* the side: the case's steel rail (the name kept from the old panel) */
-juce::Image knob(float diameter, juce::uint32 variant = 0);   /* the knob without its pointer; each variant its own wear */
+juce::Image woodCheek(int w, int h, bool right);   /* the side: oiled teak */
+juce::Image knob(float diameter, juce::uint32 variant = 0, int cap = 0);   /* cap: 0 black, 1 cream, 2 red, 3 blue, 4 grey */   /* the knob without its pointer; each variant its own wear */
 juce::Image grime(int w, int h, float scale, juce::uint32 seed);   /* dust, smudges, scratches: laid over the panel */
 juce::Image faderCap();
 void releaseCaches();                    /* (the last editor closed) */                  /* 24 x 14 */

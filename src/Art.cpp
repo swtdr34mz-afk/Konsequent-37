@@ -65,97 +65,62 @@ static void valueNoise(std::vector<float> &out, int W, int H, float cell, juce::
     }
 }
 
-/* the face: a field radio's olive drab wrinkle paint - a fine crinkled skin, each little ridge catching the lamp at
- * the top left; a pool of the lamp's light, darker toward the edges, the colour a little uneven where it was sprayed */
+/* the face: graphite anodised aluminium, finely brushed side to side; the lamp at the top left a soft pool and, as
+ * brushed metal does, a long vertical streak of its reflection across the grain - seen only where the lamp catches it */
 Image panel(int w, int h)
 {
-    const int W = (int)(w * SCALE), H = (int)(h * SCALE);
-    Image img(Image::RGB, W, H, false);
-    std::vector<float> n1, n2, n3, tone;
-    valueNoise(n1, W, H, 2.2f, 0x0A11u);                 /* the wrinkle: fine */
-    valueNoise(n2, W, H, 5.5f, 0x0B22u);                 /* and a little coarser */
-    valueNoise(n3, W, H, 1.1f, 0x0C33u);                 /* the paint's grain */
-    valueNoise(tone, W, H, 180.0f, 0x0D44u);             /* the spray's unevenness */
+    Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
+    std::vector<float> tone;
+    const int W = img.getWidth(), H = img.getHeight();
+    valueNoise(tone, W / 8 + 2, H / 8 + 2, 22.0f, 0x0D44u);
+    brushed(img, [&](float x, float y) {
+        float v = 50.0f - 12.0f * y;
+        float dx = (x - 0.30f) / 0.55f, dy = (y + 0.05f) / 0.5f;
+        v += 10.0f * std::exp(-(dx * dx + dy * dy));                       /* the lamp's pool */
+        float sx = (x - 0.27f) / 0.035f;
+        float patchy = juce::jlimit(0.0f, 1.0f, 0.45f + 1.4f * tone[(size_t)((int)(y * (float)(H / 8)) * (W / 8 + 2) + (int)(x * (float)(W / 8)))]);
+        v += 16.0f * std::exp(-sx * sx) * std::exp(-y * 1.6f) * patchy;    /* the streak across the grain */
+        float ex = std::min(x, 1.0f - x) * 14.0f, ey = std::min(y, 1.0f - y) * 9.0f;
+        v *= 0.84f + 0.16f * std::min(1.0f, std::min(ex, ey));
+        return v;
+    }, 0.6f, 0.9f, 0, 0xA51Au);
+    juce::Graphics g(img);
+    g.addTransform(juce::AffineTransform::scale(SCALE));
+    g.setColour(Colour(0x40ffffff)); g.drawHorizontalLine(0, 0, (float)w);
+    g.setColour(Colour(0x18ffffff)); g.drawHorizontalLine(1, 0, (float)w);
+    g.setColour(Colour(0x80000000)); g.drawHorizontalLine(h - 1, 0, (float)w);
+    return img;
+}
+
+/* the side: oiled teak, lighter than walnut, its grain running down, its edge rounded */
+Image woodCheek(int w, int h, bool right)
+{
+    Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
+    const int W = img.getWidth(), H = img.getHeight();
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
-    const float lx = -0.62f, ly = -0.78f;                 /* the light: from the top left */
+    Rng rng(right ? 0x5EEDu : 0xC0DEu);
+    /* the grain: lines running down, each wandering a little, wider and narrower bands of early and late wood */
+    std::vector<float> phase((size_t)W), freq((size_t)W);
+    for (int x = 0; x < W; x++) { phase[(size_t)x] = rng.next() * 6.28f; freq[(size_t)x] = 0.002f + rng.next() * 0.004f; }
     for (int y = 0; y < H; y++) {
         for (int x = 0; x < W; x++) {
-            auto hgt = [&](int xx, int yy) {
-                xx = juce::jlimit(0, W - 1, xx); yy = juce::jlimit(0, H - 1, yy);
-                size_t k = (size_t)(yy * W + xx);
-                float a = std::abs(n1[k]), b = n2[k];
-                return (1.0f - a) * 0.75f + b * 0.35f;          /* (ridges: the folds of the skin) */
-            };
-            float dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1);
-            float facing = -(dx * lx + dy * ly);                  /* a slope toward the lamp is lit */
-            float fx = (float)x / (float)W, fy = (float)y / (float)H;
-            float ddx = (fx - 0.32f) / 0.6f, ddy = (fy + 0.05f) / 0.55f;
-            float lamp = std::exp(-(ddx * ddx + ddy * ddy));      /* the pool of light */
-            float ex = std::min(fx, 1.0f - fx) * 12.0f, ey = std::min(fy, 1.0f - fy) * 8.0f;
-            float edge = 0.8f + 0.2f * std::min(1.0f, std::min(ex, ey));
-            float lum = (0.78f + 0.30f * lamp - 0.14f * fy) * edge * (1.0f + 0.05f * tone[(size_t)(y * W + x)]);
-            lum *= 1.0f + facing * (0.30f + 0.28f * lamp) + n3[(size_t)(y * W + x)] * 0.02f;   /* (a fine skin, never a rough stone) */
-            float r = 74.0f * lum, g = 78.0f * lum, b = 54.0f * lum;
-            /* the satin sheen: the lamp mirrored in the paint, only where the skin's ridges and the spray let it */
-            {
-                float px = fx * (float)w, py = fy * (float)h;
-                float Lx = (float)w * 0.28f - px, Ly = -(float)h * 0.35f - py, Lz = (float)w * 0.7f;
-                float Vx = (float)w * 0.5f - px, Vy = (float)h * 0.75f - py, Vz = (float)w * 1.6f;
-                float ll = std::sqrt(Lx * Lx + Ly * Ly + Lz * Lz), vl = std::sqrt(Vx * Vx + Vy * Vy + Vz * Vz);
-                float Hx = Lx / ll + Vx / vl, Hy = Ly / ll + Vy / vl, Hz = Lz / ll + Vz / vl;
-                float hl = std::sqrt(Hx * Hx + Hy * Hy + Hz * Hz);
-                float nx = -dx * 0.35f, ny = -dy * 0.35f, nl = std::sqrt(nx * nx + ny * ny + 1.0f);
-                float ndh = juce::jmax(0.0f, (nx * Hx + ny * Hy + Hz) / (hl * nl));
-                float patchy = juce::jlimit(0.0f, 1.0f, 0.5f + 1.6f * tone[(size_t)(y * W + x)]);
-                float sp = std::pow(ndh, 260.0f) * 46.0f * patchy;
-                r += sp * 1.0f; g += sp * 0.98f; b += sp * 0.9f;
-            }
+            float fx = (float)x / (float)W;
+            float wander = 9.0f * std::sin((float)y * 0.0035f + fx * 3.0f) + 4.0f * std::sin((float)y * 0.011f + 1.7f);
+            float u = ((float)x + wander) * 0.55f;
+            float ring = 0.5f + 0.5f * std::sin(u + 2.3f * std::sin(u * 0.21f));
+            ring = std::pow(ring, 3.0f);
+            float fine = rng.bi() * 0.06f + 0.05f * std::sin((float)y * freq[(size_t)x] * 40.0f + phase[(size_t)x]);
+            /* the round edge: lit on the outside face, darker into the inner edge */
+            float t = right ? 1.0f - fx : fx;                       /* 0 at the outside */
+            float shade = 0.62f + 0.38f * std::sin(std::min(1.0f, t * 1.1f) * PI * 0.9f);
+            if (t > 0.9f) shade *= 0.55f;                             /* (the edge against the panel, in shadow) */
+            float ly = 1.0f - 0.25f * (float)y / (float)H;            /* (lit from above) */
+            float r = (150.0f - 52.0f * ring + 34.0f * fine) * shade * ly;
+            float g = (98.0f - 36.0f * ring + 22.0f * fine) * shade * ly;
+            float b = (58.0f - 22.0f * ring + 12.0f * fine) * shade * ly;
             bd.setPixelColour(x, y, Colour(clamp8(r), clamp8(g), clamp8(b)));
         }
     }
-    return img;
-}
-
-Image sidePlate(int w, int h, bool right)
-{
-    Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
-    brushed(img, [right](float x, float) {
-        float t = right ? 1.0f - x : x;                                     /* 0 at the outside */
-        return 14.0f + 26.0f * std::pow(std::sin(t * PI * 0.92f), 1.6f) - (t > 0.93f ? 10.0f : 0.0f);
-    }, 0.7f, 1.0f, 1, right ? 0xBEEFu : 0xF00Du);
-    juce::Graphics g(img);
-    g.addTransform(juce::AffineTransform::scale(SCALE));
-    float in = right ? 0.5f : (float)w - 0.5f, out = right ? (float)w - 0.5f : 0.5f;
-    g.setColour(Colour(0x55ffffff)); g.drawVerticalLine((int)(right ? 1 : w - 2), 0, (float)h);   /* the chamfer */
-    g.setColour(Colour(0xcc000000)); g.drawLine(in, 0, in, (float)h, 1.0f);
-    g.setColour(Colour(0x30ffffff)); g.drawLine(out, 0, out, (float)h, 1.0f);
-    g.setColour(Colour(0x50ffffff)); g.drawHorizontalLine(0, 0, (float)w);
-    return img;
-}
-
-
-/* the side: the case's steel rail, the same paint a shade darker and worn bare along the fold, where it is carried */
-Image woodCheek(int w, int h, bool right)
-{
-    const int W = (int)(w * SCALE), H = (int)(h * SCALE);
-    Image img(Image::RGB, W, H, false);
-    std::vector<float> n1, n3;
-    valueNoise(n1, W, H, 2.2f, right ? 0x7711u : 0x7722u);
-    valueNoise(n3, W, H, 30.0f, right ? 0x7733u : 0x7744u);
-    Image::BitmapData bd(img, Image::BitmapData::writeOnly);
-    for (int y = 0; y < H; y++)
-        for (int x = 0; x < W; x++) {
-            float fx = (float)x / (float)W, t = right ? 1.0f - fx : fx;          /* 0 at the outside */
-            float shade = 0.55f + 0.45f * std::sin(std::min(1.0f, t * 1.15f) * PI * 0.85f);
-            if (t > 0.9f) shade *= 0.45f;
-            float ly = 1.0f - 0.3f * (float)y / (float)H;
-            float k = 1.0f + 0.10f * std::abs(n1[(size_t)(y * W + x)]) * (right ? -1.0f : 1.0f);
-            float bare = (t > 0.06f && t < 0.16f) ? std::max(0.0f, n3[(size_t)(y * W + x)]) * 0.9f : 0.0f;   /* the worn fold */
-            float lum = shade * ly * k;
-            float r = 46.0f * lum, g = 49.0f * lum, b = 35.0f * lum;
-            r += bare * 60.0f * lum; g += bare * 58.0f * lum; b += bare * 52.0f * lum;
-            bd.setPixelColour(x, y, Colour(clamp8(r), clamp8(g), clamp8(b)));
-        }
     return img;
 }
 
@@ -205,7 +170,7 @@ struct KnobShape {
     }
 };
 
-Image renderKnob(float d, int base)
+Image renderKnob(float d, int base, int cap)
 {
     const float size = d + 26.0f, R = d * 0.5f;
     const int N = (int)(size * SCALE);
@@ -217,6 +182,7 @@ Image renderKnob(float d, int base)
     const V3 L = v3n({ -0.55f, -0.66f, 0.72f }), V = { 0.0f, KS_, KC_ };
     const V3 Hh = v3n({ L.x + V.x, L.y + V.y, L.z + V.z });
     const V3 alb = { 0.016f + 0.026f * age, 0.015f + 0.015f * age, 0.014f + 0.005f * age };
+    static const V3 CAP[5] = { { 0, 0, 0 }, { 0.62f, 0.56f, 0.42f }, { 0.42f, 0.035f, 0.025f }, { 0.035f, 0.10f, 0.33f }, { 0.20f, 0.21f, 0.23f } };
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
     for (int py = 0; py < N; py++)
         for (int px = 0; px < N; px++) {
@@ -269,7 +235,13 @@ Image renderKnob(float d, int base)
                     float soft = std::pow(ndh, 12.0f) * 0.05f * gloss * sh;
                     float light = 2.0f * ndl * sh * ao + 0.22f * (0.55f + 0.45f * n.z) * ao;
                     float spec = (sharp + soft) * ao + fres * env * gloss * ao;
-                    float cr = alb.x * light + spec, cg = alb.y * light + spec * 0.99f, cb = alb.z * light + spec * 0.97f;
+                    V3 a = alb;
+                    float specK = 1.0f;
+                    if (cap > 0 && r < re - 0.14f && q.z > GR_H - 0.02f) {   /* the coloured cap set in the top: satin plastic */
+                        a = CAP[cap]; specK = 0.55f;
+                        if (r > re - 0.17f) { a = { a.x * 0.5f, a.y * 0.5f, a.z * 0.5f }; }   /* (its seam) */
+                    }
+                    float cr = a.x * light + spec * specK, cg = a.y * light + spec * specK * 0.99f, cb = a.z * light + spec * specK * 0.97f;
                     ar += cr; ag += cg; ab += cb; hits++;
                 }
             if (hits == 0) continue;
@@ -283,22 +255,18 @@ Image renderKnob(float d, int base)
 }
 } // namespace
 
-Image knob(float d, juce::uint32 variant)
+Image knob(float d, juce::uint32 variant, int cap)
 {
     if (knobCache == nullptr) knobCache = new std::map<long, Image>();
     if (knobBase == nullptr) knobBase = new std::map<long, Image>();
     auto &cache = *knobCache;
     int key = (int)std::lround(d * 10.0f);
-    long ck = (long)key * 100000L + (long)(variant % 99991u);
+    long ck = ((long)key * 100000L + (long)(variant % 99991u)) * 8L + cap;
     if (auto it = cache.find(ck); it != cache.end()) return it->second;
     Rng rv(variant * 2654435761u + 0x51EDu);
     int base = (int)(rv.next() * 4.0f) & 3;
-    long bk = (long)key * 8L + base;
-    if (knobBase->find(bk) == knobBase->end()) (*knobBase)[bk] = renderKnob(d, base);
-    if (std::getenv("K37_KNOBDUMP")) {
-        juce::File f(juce::String("/tmp/kn/base_") + juce::String(key) + "_" + juce::String(base) + ".png");
-        f.deleteFile(); juce::FileOutputStream o(f); juce::PNGImageFormat().writeImageToStream((*knobBase)[bk], o);
-    }
+    long bk = ((long)key * 8L + base) * 8L + cap;
+    if (knobBase->find(bk) == knobBase->end()) (*knobBase)[bk] = renderKnob(d, base, cap);
     const float size = d + 26.0f, R = d * 0.5f, cx = size * 0.5f, cy = size * 0.5f - 2.0f;
     Image img(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
     juce::Graphics g(img);
