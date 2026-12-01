@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "Art.h"
@@ -140,7 +140,7 @@ void Button::paint(juce::Graphics &g)
         g.setGradientFill(body); g.fillRoundedRectangle(b, rad);
         g.setColour(Colour(0x80ffffff)); g.drawLine(b.getX() + 2, b.getY() + 1.0f, b.getRight() - 2, b.getY() + 1.0f, 0.8f);
     } else {
-        /* unlit: a dark rubber cap, the amber lens just showing; each cap a little different (worn shinier, dustier) */
+        /* unlit: a dark rubber cap, the blue lens just showing; each cap a little different (worn shinier, dustier) */
         juce::uint32 h = (juce::uint32)(label.hashCode() ^ (getX() * 131 + getY())) * 2654435761u;
         float var = (float)((h >> 9) & 255) / 255.0f - 0.5f;
         juce::ColourGradient body(Colour(0xff36332e).withMultipliedBrightness(1.0f + 0.12f * var), 0, b.getY(),

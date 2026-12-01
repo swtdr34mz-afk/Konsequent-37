@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "Art.h"
 #include <cmath>
 #include <map>
 #include <vector>
+#include <thread>
 
 using juce::Colour;
 using juce::Image;
@@ -144,7 +145,7 @@ void releaseCaches()
  * the darkness down in the flutes. Four base knobs per size (newer, older, glossier, duller), each knob then its own
  * dust and smudges. */
 namespace {
-constexpr float KS_ = 0.375f, KC_ = 0.927f;            /* the view: 22 degrees from straight on */
+constexpr float KS_ = KNOB_SIN, KC_ = KNOB_COS;          /* the view: 26 degrees from straight on */
 constexpr float SK_R = 1.0f, SK_H = 0.10f, GR_R = KNOB_GRIP, GR_H = KNOB_TOP;
 struct V3 { float x, y, z; };
 inline V3 v3n(V3 a) { float l = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); return { a.x / l, a.y / l, a.z / l }; }
@@ -152,24 +153,27 @@ inline float dot3(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 struct KnobShape {
     int flutes;
-    float fluteDepth;
-    float fl(float th) const { float c = juce::jmax(0.0f, 0.5f - 0.5f * std::cos(th * (float)flutes)); return c * std::sqrt(c); }
-    float edge(float th) const { return GR_R * (1.0f - fluteDepth * fl(th)); }
+    bool dish;
+    float rid(float th) const { return std::pow(std::abs(std::sin(th * (float)flutes * 0.5f)), 1.2f); }   /* 1 on a ridge, 0 down a flute */
+    float edge(float th) const { return GR_R * (1.0f - 0.06f * (1.0f - rid(th))); }
     float h(float x, float y) const {
         float r = std::sqrt(x * x + y * y);
         if (r > SK_R) return -1.0f;
-        float e = juce::jlimit(0.0f, 1.0f, (SK_R - r) / 0.055f);
+        float e = juce::jlimit(0.0f, 1.0f, (SK_R - r) / 0.06f);
         float hs = SK_H * std::sqrt(1.0f - (1.0f - e) * (1.0f - e));            /* the skirt's rounded rim */
+        if (r > GR_R + 0.03f) return hs;
         float th = std::atan2(y, x), re = edge(th);
-        if (r > re + 0.016f) return hs;
-        float w = juce::jlimit(0.0f, 1.0f, (re + 0.016f - r) / 0.032f);
+        float w = juce::jlimit(0.0f, 1.0f, (re + 0.025f - r) / 0.05f);
         w = w * w * (3.0f - 2.0f * w);
-        float ch = juce::jlimit(0.0f, 1.0f, (r - (re - 0.11f)) / 0.11f);   /* the top's chamfer */
-        float top = GR_H + 0.09f * (1.0f - (r / GR_R) * (r / GR_R)) - 0.06f * ch * ch;
+        float ch = juce::jlimit(0.0f, 1.0f, (r - (re - 0.10f)) / 0.10f);       /* the top's chamfer */
+        float top = GR_H + 0.05f * (1.0f - (r / GR_R) * (r / GR_R)) - 0.07f * std::pow(ch, 1.6f);
+        const float rc = GR_R * 0.94f - 0.12f;
+        if (dish && r < rc) top -= 0.012f * (1.0f - (r / rc) * (r / rc));      /* (a coloured cap's shallow dish) */
         return hs + (top - hs) * w;
     }
 };
 
+/* one knob rendered: its rows shared out over the cores */
 Image renderKnob(float d, int base, int cap)
 {
     const float size = d + 26.0f, R = d * 0.5f;
@@ -178,79 +182,87 @@ Image renderKnob(float d, int base, int cap)
     const float cx = size * 0.5f * SCALE, cy = (size * 0.5f - 2.0f) * SCALE, Rp = R * SCALE;
     static const float AGE[4] = { 0.05f, 0.55f, 0.25f, 0.9f }, GLOSS[4] = { 1.0f, 0.85f, 1.15f, 0.62f };
     const float age = AGE[base & 3], gloss = GLOSS[base & 3];
-    KnobShape K{ juce::jmax(18, (int)(d * 0.62f)), 0.05f };
+    const KnobShape K{ juce::jmax(22, (int)(d * 0.5f)), cap > 0 };
     const V3 L = v3n({ -0.55f, -0.66f, 0.72f }), V = { 0.0f, KS_, KC_ };
-    const V3 Hh = v3n({ L.x + V.x, L.y + V.y, L.z + V.z });
+    const V3 Hh = v3n({ L.x + V.x, L.y + V.y, L.z + V.z }), SB = v3n({ -0.2f, -0.8f, 0.55f });
+    const float lt = std::atan2(L.y, L.x);
     const V3 alb = { 0.016f + 0.026f * age, 0.015f + 0.015f * age, 0.014f + 0.005f * age };
-    static const V3 CAP[5] = { { 0, 0, 0 }, { 0.62f, 0.56f, 0.42f }, { 0.42f, 0.035f, 0.025f }, { 0.035f, 0.10f, 0.33f }, { 0.20f, 0.21f, 0.23f } };
+    static const V3 CAP[5] = { { 0, 0, 0 }, { 0.50f, 0.45f, 0.33f }, { 0.30f, 0.022f, 0.016f }, { 0.024f, 0.07f, 0.25f }, { 0.15f, 0.16f, 0.175f } };
+    const float rcap = GR_R * 0.94f - 0.12f;
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
-    for (int py = 0; py < N; py++)
-        for (int px = 0; px < N; px++) {
-            float ar = 0, ag = 0, ab = 0; int hits = 0;
-            for (int sy = 0; sy < 2; sy++)
-                for (int sx = 0; sx < 2; sx++) {
-                    float u = ((float)px + 0.25f + 0.5f * (float)sx - cx) / Rp, v = ((float)py + 0.25f + 0.5f * (float)sy - cy) / Rp;
-                    if (std::abs(u) > 1.02f) continue;
-                    /* the ray: P(t) = u e_u + v e_v + t d, e_v = (0, c, -s), d = (0, -s, -c) */
-                    auto P = [&](float t) { return V3{ u, v * KC_ - t * KS_, -v * KS_ - t * KC_ }; };
-                    float t0 = (-v * KS_ - (GR_H + 0.12f)) / KC_, t1 = (-v * KS_) / KC_;
-                    float tp = t0, tHit = 0.0f; bool found = false;
-                    for (float t = t0; t <= t1; t += 0.012f) {
-                        V3 q = P(t);
-                        if (q.z <= K.h(q.x, q.y)) { tHit = t; found = true; break; }
-                        tp = t;
-                    }
-                    if (!found) continue;
-                    for (int b = 0; b < 7; b++) {                   /* refined */
-                        float tm = 0.5f * (tp + tHit); V3 q = P(tm);
-                        if (q.z <= K.h(q.x, q.y)) tHit = tm; else tp = tm;
-                    }
-                    V3 q = P(tHit);
-                    const float e = 0.004f;
-                    float dx = (K.h(q.x + e, q.y) - K.h(q.x - e, q.y)) / (2 * e), dy = (K.h(q.x, q.y + e) - K.h(q.x, q.y - e)) / (2 * e);
-                    /* the resin's fine unevenness */
-                    juce::uint32 hsh = (juce::uint32)(px * 73856093) ^ (juce::uint32)(py * 19349663) ^ (juce::uint32)(base * 83492791);
-                    hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15;
-                    float jx = ((float)(hsh & 1023) / 1023.0f - 0.5f) * 0.016f, jy = ((float)((hsh >> 10) & 1023) / 1023.0f - 0.5f) * 0.016f;
-                    V3 n = v3n({ -dx + jx, -dy + jy, 1.0f });
-                    float r = std::sqrt(q.x * q.x + q.y * q.y), th = std::atan2(q.y, q.x), re = K.edge(th);
-                    /* occlusion: the skirt close round the grip, the flutes' hollows */
-                    float ao = 1.0f;
-                    if (r > re) ao *= 1.0f - 0.6f * std::exp(-(r - re) / 0.045f);
-                    else if (q.z < GR_H - 0.06f) ao *= 1.0f - 0.45f * K.fl(th);
-                    /* the grip's shadow on the skirt (toward the lamp, is there grip in the way?) */
-                    float sh = 1.0f;
-                    if (q.z < SK_H + 0.02f) {
-                        for (float k = 0.03f; k < 1.2f; k += 0.03f) {
-                            V3 s2 = { q.x + L.x * k, q.y + L.y * k, q.z + L.z * k };
-                            if (s2.z > GR_H + 0.12f) break;
-                            if (s2.z < K.h(s2.x, s2.y)) { sh = 0.25f; break; }
+    auto rows = [&](int y0, int y1) {
+        for (int py = y0; py < y1; py++)
+            for (int px = 0; px < N; px++) {
+                float ar = 0, ag = 0, ab = 0; int hits = 0;
+                for (int sy = 0; sy < 3; sy++)
+                    for (int sx = 0; sx < 3; sx++) {
+                        float u = ((float)px + (0.5f + (float)sx) / 3.0f - cx) / Rp, v = ((float)py + (0.5f + (float)sy) / 3.0f - cy) / Rp;
+                        if (std::abs(u) > 1.02f) continue;
+                        auto P = [&](float t) { return V3{ u, v * KC_ - t * KS_, -v * KS_ - t * KC_ }; };
+                        float t0 = (-v * KS_ - (GR_H + 0.08f)) / KC_, t1 = (-v * KS_) / KC_;
+                        float tp = t0, tHit = 0.0f; bool found = false;
+                        for (float t = t0; t <= t1; t += 0.01f) {
+                            V3 q = P(t);
+                            if (q.z <= K.h(q.x, q.y)) { tHit = t; found = true; break; }
+                            tp = t;
                         }
+                        if (!found) continue;
+                        for (int b = 0; b < 8; b++) {
+                            float tm = 0.5f * (tp + tHit); V3 q = P(tm);
+                            if (q.z <= K.h(q.x, q.y)) tHit = tm; else tp = tm;
+                        }
+                        V3 q = P(tHit);
+                        const float e = 0.003f;
+                        float dx = (K.h(q.x + e, q.y) - K.h(q.x - e, q.y)) / (2 * e), dy = (K.h(q.x, q.y + e) - K.h(q.x, q.y - e)) / (2 * e);
+                        juce::uint32 hsh = (juce::uint32)(px * 73856093 + sx * 31) ^ (juce::uint32)(py * 19349663 + sy * 17) ^ (juce::uint32)(base * 83492791);
+                        hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15;
+                        float jx = ((float)(hsh & 1023) / 1023.0f - 0.5f) * 0.012f, jy = ((float)((hsh >> 10) & 1023) / 1023.0f - 0.5f) * 0.012f;
+                        V3 n = v3n({ -dx + jx, -dy + jy, 1.0f });
+                        float r = std::sqrt(q.x * q.x + q.y * q.y), th = std::atan2(q.y, q.x), re = K.edge(th);
+                        float ao = 1.0f;                             /* down in the flutes; the skirt close round the grip */
+                        if (r > re) ao *= 1.0f - 0.55f * std::exp(-(r - re) / 0.05f);
+                        else if (q.z < GR_H - 0.08f) { float f = 1.0f - K.rid(th); ao *= 1.0f - 0.5f * f * f; }
+                        float sh = 1.0f;                             /* the grip's shadow on the skirt */
+                        if (q.z < SK_H + 0.03f)
+                            for (float k = 0.02f; k < 1.2f; k += 0.025f) {
+                                V3 s2 = { q.x + L.x * k, q.y + L.y * k, q.z + L.z * k };
+                                if (s2.z > GR_H + 0.08f) break;
+                                if (s2.z < K.h(s2.x, s2.y)) { sh = 0.3f; break; }
+                            }
+                        bool isCap = cap > 0 && r < rcap && q.z > GR_H - 0.03f;
+                        V3 a = alb;
+                        float g = gloss, fresK = 1.0f, aniso = 0.0f;
+                        if (isCap) {                                 /* the coloured cap: satin, spun in rings */
+                            a = CAP[cap]; g = 0.45f; fresK = 0.6f;
+                            if (r > rcap - 0.03f) a = { a.x * 0.4f, a.y * 0.4f, a.z * 0.4f };   /* (its seam) */
+                            float da = std::remainder(th - lt, 2.0f * PI), db = std::remainder(th - lt - PI, 2.0f * PI);
+                            float rr = juce::jlimit(0.0f, 1.0f, r / rcap);
+                            aniso = (std::exp(-da * da / 0.05f) * 0.10f + std::exp(-db * db / 0.05f) * 0.05f) * rr;
+                        }
+                        float ndl = juce::jmax(0.0f, dot3(n, L)), ndv = juce::jmax(0.0f, dot3(n, V)), ndh = juce::jmax(0.0f, dot3(n, Hh));
+                        V3 Rv = { 2 * ndv * n.x - V.x, 2 * ndv * n.y - V.y, 2 * ndv * n.z - V.z };
+                        float fres = 0.04f + 0.96f * std::pow(1.0f - ndv, 5.0f);
+                        float rz = juce::jmax(0.0f, Rv.z);
+                        float env = 0.015f + 0.10f * rz * rz + 3.0f * std::pow(juce::jmax(0.0f, dot3(Rv, L)), 80.0f)
+                                    + 0.35f * std::pow(juce::jmax(0.0f, dot3(Rv, SB)), 12.0f);     /* the lamp, a softbox, the room */
+                        float sharp = (std::pow(ndh, 160.0f) * 3.0f + std::pow(ndh, 700.0f) * 6.0f) * sh;
+                        float soft = std::pow(ndh, 14.0f) * 0.06f * sh;
+                        float light = 2.0f * ndl * sh * ao + 0.25f * (0.55f + 0.45f * n.z) * ao;
+                        float spec = (sharp * g + soft) * ao + fres * env * ao * fresK * (isCap ? 1.0f : gloss) + aniso;
+                        ar += a.x * light + spec; ag += a.y * light + spec * 0.99f; ab += a.z * light + spec * 0.97f; hits++;
                     }
-                    float ndl = juce::jmax(0.0f, dot3(n, L)), ndv = juce::jmax(0.0f, dot3(n, V)), ndh = juce::jmax(0.0f, dot3(n, Hh));
-                    V3 Rv = { 2 * ndv * n.x - V.x, 2 * ndv * n.y - V.y, 2 * ndv * n.z - V.z };
-                    float fres = 0.04f + 0.96f * std::pow(1.0f - ndv, 5.0f);
-                    float env = 0.02f + 0.12f * juce::jmax(0.0f, Rv.z) * juce::jmax(0.0f, Rv.z) + 2.5f * std::pow(juce::jmax(0.0f, dot3(Rv, L)), 60.0f);
-                    float sharp = (std::pow(ndh, 90.0f) * 2.2f + std::pow(ndh, 400.0f) * 4.0f) * gloss * sh;
-                    float soft = std::pow(ndh, 12.0f) * 0.05f * gloss * sh;
-                    float light = 2.0f * ndl * sh * ao + 0.22f * (0.55f + 0.45f * n.z) * ao;
-                    float spec = (sharp + soft) * ao + fres * env * gloss * ao;
-                    V3 a = alb;
-                    float specK = 1.0f;
-                    if (cap > 0 && r < re - 0.14f && q.z > GR_H - 0.02f) {   /* the coloured cap set in the top: satin plastic */
-                        a = CAP[cap]; specK = 0.55f;
-                        if (r > re - 0.17f) { a = { a.x * 0.5f, a.y * 0.5f, a.z * 0.5f }; }   /* (its seam) */
-                    }
-                    float cr = a.x * light + spec * specK, cg = a.y * light + spec * specK * 0.99f, cb = a.z * light + spec * specK * 0.97f;
-                    ar += cr; ag += cg; ab += cb; hits++;
-                }
-            if (hits == 0) continue;
-            auto toS = [](float c) { c = c / (1.0f + c * 0.6f); return clamp8(255.0f * std::pow(juce::jmax(0.0f, c), 1.0f / 2.2f)); };
-            float a = (float)hits / 4.0f;
-            juce::PixelARGB pix(clamp8(255.0f * a), toS(ar / hits), toS(ag / hits), toS(ab / hits));
-            pix.premultiply();
-            *(juce::PixelARGB *)bd.getPixelPointer(px, py) = pix;
-        }
+                if (hits == 0) continue;
+                auto toS = [](float c) { c = c / (1.0f + c * 0.5f); return clamp8(255.0f * std::pow(juce::jmax(0.0f, c), 1.0f / 2.2f)); };
+                float al = (float)hits / 9.0f;
+                juce::PixelARGB pix(clamp8(255.0f * al), toS(ar / (float)hits), toS(ag / (float)hits), toS(ab / (float)hits));
+                pix.premultiply();
+                *(juce::PixelARGB *)bd.getPixelPointer(px, py) = pix;
+            }
+    };
+    const int nt = juce::jlimit(1, 16, (int)std::thread::hardware_concurrency());
+    std::vector<std::thread> pool;
+    for (int t = 0; t < nt; t++) pool.emplace_back(rows, N * t / nt, N * (t + 1) / nt);
+    for (auto &t : pool) t.join();
     return img;
 }
 } // namespace

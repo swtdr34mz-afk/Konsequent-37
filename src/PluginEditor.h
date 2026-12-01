@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37's panel: brushed black aluminium between walnut cheeks, knurled knobs with spun-aluminium caps,
- * rotary switches, backlit amber buttons, an OLED display. The main panel holds what you play with; the band below
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73's panel: graphite brushed aluminium between teak cheeks, rendered phenolic knobs with coloured caps
+ * (each section its colour), rotary switches, backlit ice blue buttons, a display. The main panel holds what you play with; the band below
  * it (EDIT) holds what a hardware synth hides in its menus, and at its right the REVERB. Over it all the life of an
  * instrument that gets played: dust, smudges, scratches, every knob a little different. Drawn at 1880 x 940 and
  * scaled to the window. */

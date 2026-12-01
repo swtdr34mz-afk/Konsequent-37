@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 /* The panel's materials, drawn once and kept as images (at 2x, sharp when the window is scaled up): brushed and
  * anodised aluminium, knurled knobs with spun-aluminium caps, fader caps, screws, the displays' glass. The light
  * comes from the top left. */
@@ -9,9 +9,9 @@
 namespace ks_art {
 
 constexpr float SCALE = 2.0f;            /* the images' pixels per panel unit */
-/* the knob as rendered (in its radius): the grip's radius, the top's height; seen 22 degrees from straight on, the top
+/* the knob as rendered (in its radius): the grip's radius, the top's height; seen 26 degrees from straight on, the top
  * sits higher by its height x KNOB_SIN and is a circle squashed by KNOB_COS (the pointer is drawn on it) */
-constexpr float KNOB_GRIP = 0.76f, KNOB_TOP = 0.62f, KNOB_SIN = 0.375f, KNOB_COS = 0.927f;
+constexpr float KNOB_GRIP = 0.76f, KNOB_TOP = 0.62f, KNOB_SIN = 0.4384f, KNOB_COS = 0.8988f;
 
 juce::Image panel(int w, int h);         /* the face: graphite brushed aluminium, lit from the top left */
 juce::Image sidePlate(int w, int h, bool right);
