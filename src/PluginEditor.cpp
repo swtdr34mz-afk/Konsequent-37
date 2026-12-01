@@ -9,7 +9,7 @@ using namespace ks_ui;
 using juce::Colour;
 
 namespace {
-const Colour C_TEXT(0xffd7d8da), C_DIM(0xff8c8e92), C_WHITE(0xffeeeeec), C_OLED(0xffffc46a);
+const Colour C_TEXT(0xffe4e2d6), C_DIM(0xffa9aa96), C_WHITE(0xfff3f1e6), C_OLED(0xff8ff59c);   /* (white paint on olive; a green phosphor) */
 constexpr float PI = 3.14159265f;
 }
 
@@ -125,47 +125,38 @@ void Button::paint(juce::Graphics &g)
 {
     bool on = isLit();
     if (blink && blink()) on = (panel.blinkPhase / 8) % 2 == 0;
-    auto ac = panel.amber;
-    juce::Rectangle<float> b(((float)getWidth() - 34.0f) * 0.5f, 4.0f, 34.0f, 17.0f);
-    const float rad = 3.0f;
-    g.setColour(Colour(0xff040405)); g.fillRoundedRectangle(b.expanded(1.8f), rad + 1.5f);
-    g.setColour(Colour(0x22ffffff)); g.drawLine(b.getX() - 1, b.getBottom() + 2.1f, b.getRight() + 1, b.getBottom() + 2.1f, 0.8f);
-    if (on) {
-        for (int i = 4; i >= 1; i--) {
-            g.setColour(ac.withAlpha(0.09f + 0.05f * (float)(4 - i)));
-            g.fillRoundedRectangle(b.expanded((float)i * 0.9f + 0.6f), rad + (float)i);
-        }
-        juce::ColourGradient body(Colour(0xffffffff).interpolatedWith(ac, 0.4f), b.getCentreX(), b.getCentreY(), ac.darker(0.2f), b.getRight(), b.getBottom(), true);
-        g.setGradientFill(body); g.fillRoundedRectangle(b, rad);
-        g.setColour(Colour(0x80ffffff)); g.drawLine(b.getX() + 2, b.getY() + 1.0f, b.getRight() - 2, b.getY() + 1.0f, 0.8f);
+    const auto variant = (juce::uint32)(label.hashCode() ^ (getX() * 131 + getY()));
+    const float cx = (float)getWidth() * 0.5f;
+    float labelY = 25.0f;
+    if (kind == SWITCH || kind == RADIO) {
+        /* a chrome toggle, thrown up for on, its pilot lamp beside it */
+        juce::Point<float> c(cx - 5.0f, 12.0f);
+        ks_art::toggleMount(g, c, 5.6f, variant);
+        ks_art::toggleBat(g, c, on ? juce::Point<float>(0.05f, -0.95f) : juce::Point<float>(0.05f, 0.95f), 10.5f, variant);
+        ks_art::jewelLamp(g, { cx + 15.0f, 12.0f }, 3.4f, panel.amber, on ? 1.0f : 0.0f, variant);
     } else {
-        /* unlit: a dark rubber cap, the amber lens just showing; each cap a little different (worn shinier, dustier) */
-        juce::uint32 h = (juce::uint32)(label.hashCode() ^ (getX() * 131 + getY())) * 2654435761u;
-        float var = (float)((h >> 9) & 255) / 255.0f - 0.5f;
-        juce::ColourGradient body(Colour(0xff36332e).withMultipliedBrightness(1.0f + 0.12f * var), 0, b.getY(),
-                                  Colour(0xff1a1918).withMultipliedBrightness(1.0f + 0.10f * var), 0, b.getBottom(), false);
-        g.setGradientFill(body); g.fillRoundedRectangle(b, rad);
-        g.setColour(ac.withAlpha(0.10f)); g.fillRoundedRectangle(b.reduced(5.0f, 5.0f), 1.5f);
-        juce::ColourGradient sheen(Colour(0xffffffff).withAlpha(0.10f + 0.07f * var), 0, b.getY(), Colour(0x00ffffff), 0, b.getCentreY(), false);
-        g.setGradientFill(sheen); g.fillRoundedRectangle(b.reduced(1.0f, 0.5f), rad);
-        g.setColour(Colour(0x40ffffff)); g.drawLine(b.getX() + 2, b.getY() + 0.8f, b.getRight() - 2, b.getY() + 0.8f, 0.7f);
-        if (var > 0.25f) {                     /* (a thumb's shine in the middle of a much-pressed cap) */
-            juce::ColourGradient th(Colour(0x14ffffff), b.getCentreX(), b.getCentreY(), Colour(0x00ffffff), b.getCentreX() + b.getWidth() * 0.4f, b.getCentreY(), true);
-            g.setGradientFill(th); g.fillRoundedRectangle(b.reduced(2.0f), rad);
-        }
+        /* a square push button; ACTION ones with a lamp when they hold a state (KNOB SHIFT) */
+        juce::Rectangle<float> b(cx - 13.0f, 4.0f, 26.0f, 15.0f);
+        bool down = kind == ACTION && on;
+        if (kind == ACTION && lit) b = b.translated(-6.0f, 0.0f);
+        ks_art::pushButton(g, b, down, variant);
+        if (kind == ACTION && lit) ks_art::jewelLamp(g, { b.getRight() + 11.0f, b.getCentreY() }, 3.2f, panel.amber, on ? 1.0f : 0.0f, variant);
+        labelY = b.getBottom() + 5.0f;
     }
-    g.setColour(Colour(0xff020202)); g.drawRoundedRectangle(b, rad, 0.8f);
     g.setFont(Fonts::get().label(10.5f));
     if (kind == CYCLE && showValue) {
         g.setColour(C_TEXT);
-        g.drawFittedText(label, 0, (int)b.getBottom() + 3, getWidth(), 15, juce::Justification::centredTop, 1, 0.7f);
-        g.setFont(Fonts::get().oled(10.5f * Fonts::printScale));   /* (the value as large as the print) */
-        g.setColour(panel.amber.brighter(0.2f));
-        g.drawFittedText(ksValueText(index(), value()), 0, (int)b.getBottom() + 18, getWidth(), 15, juce::Justification::centredTop, 1, 0.6f);
+        g.drawFittedText(label, 0, (int)labelY - 2, getWidth(), 15, juce::Justification::centredTop, 1, 0.7f);
+        juce::Rectangle<float> win(4.0f, labelY + 13.0f, (float)getWidth() - 8.0f, 14.0f);   /* the value in a small dark window */
+        g.setColour(Colour(0xff0b0c08)); g.fillRoundedRectangle(win, 2.0f);
+        g.setColour(Colour(0x30ffffff)); g.drawLine(win.getX() + 2, win.getBottom() + 0.6f, win.getRight() - 2, win.getBottom() + 0.6f, 0.6f);
+        g.setFont(Fonts::get().oled(10.0f * Fonts::printScale));
+        g.setColour(panel.amber);
+        g.drawFittedText(ksValueText(index(), value()), win.toNearestInt(), juce::Justification::centred, 1, 0.6f);
         return;
     }
-    g.setColour(on ? C_WHITE : Colour(0xffb4b6b9));
-    g.drawFittedText(label, 0, (int)b.getBottom() + 3, getWidth(), 16, juce::Justification::centredTop, 1, 0.7f);
+    g.setColour(on ? C_WHITE : C_TEXT);
+    g.drawFittedText(label, 0, (int)labelY, getWidth(), 16, juce::Justification::centredTop, 1, 0.7f);
 }
 
 void Button::mouseDown(const juce::MouseEvent &e)
@@ -197,16 +188,7 @@ void LedRow::paint(juce::Graphics &g)
         g.setFont(Fonts::get().label(10.5f));
         g.setColour(i == sel ? C_WHITE : C_DIM);
         g.drawFittedText(names[(size_t)i], juce::Rectangle<float>(cx - cw * 0.5f, -1, cw, 15).toNearestInt(), juce::Justification::centred, 1, 0.6f);
-        juce::Rectangle<float> led(cx - 4.5f, 17.0f, 9.0f, 9.0f);
-        g.setColour(Colour(0xff050505)); g.fillEllipse(led.expanded(1.5f));
-        if (i == sel) {
-            for (int r = 5; r >= 1; r--) { g.setColour(panel.amber.withAlpha(0.08f)); g.fillEllipse(led.expanded((float)r)); }
-            juce::ColourGradient lg(panel.amber.brighter(0.8f), cx - 1, led.getY() + 2, panel.amber.darker(0.1f), cx, led.getBottom(), true);
-            g.setGradientFill(lg); g.fillEllipse(led);
-        } else {
-            g.setColour(panel.amber.withMultipliedBrightness(0.22f)); g.fillEllipse(led);
-            g.setColour(Colour(0x30ffffff)); g.fillEllipse(led.reduced(3.0f).translated(-1, -1));
-        }
+        ks_art::jewelLamp(g, { cx, 21.5f }, 3.4f, panel.amber, i == sel ? 1.0f : 0.0f, (juce::uint32)(getX() * 7 + i * 131 + getY()));
     }
 }
 void LedRow::mouseDown(const juce::MouseEvent &e)
@@ -376,58 +358,16 @@ void Panel::build()
         return modules.back();
     };
     int x = 64;
-    /* ------------------------------------------------------------ ARPEGGIATOR --- */
-    { auto m = add("ARPEGGIATOR", x, 178); int c = m.x + m.w / 2;
-      { auto *q = knob(P_AR_RATE, "RATE", c - 22, Y + 30, 1); q->minText = "2"; q->maxText = "280"; }
-      button(B::SWITCH, P_AR_SYNC, "SYNC", m.x + m.w - 30, Y + 44);
-      button(B::CYCLE, P_AR_RANGE, "RANGE", c - 44, Y + 140);
-      button(B::SWITCH, P_AR_BF, "BACK/FORTH", c + 30, Y + 140);
-      button(B::SWITCH, P_AR_INVERT, "INVERT", c + 30, Y + 196);
-      auto *pt = knob(P_AR_PATTERN, "PATTERN", c - 22, Y + 252, 1);
-      pt->stepLabels = { "UP", "DWN", "ORDR", "RND", "REC", "SEQ" };
-      button(B::SWITCH, P_AR_ON, "ON", c - 36, Y + 400);
-      button(B::SWITCH, P_AR_LATCH, "LATCH", c + 36, Y + 400);
-      x += m.w; }
-    /* ------------------------------------------------------------------ GLIDE --- */
-    { auto m = add("GLIDE", x, 108); int c = m.x + m.w / 2;
-      knob(P_GL_TIME, "TIME", c, Y + 30);
-      button(B::CYCLE, P_GL_OSC, "OSC", c, Y + 124);
-      button(B::CYCLE, P_GL_TYPE, "TYPE", c, Y + 190);
-      button(B::SWITCH, P_GL_GATED, "GATED", c, Y + 262);
-      button(B::SWITCH, P_GL_LEGATO, "LEGATO", c, Y + 330);
-      button(B::SWITCH, P_GL_ON, "ON", c, Y + 400);
-      x += m.w; }
-    /* ------------------------------------------------------------ MOD 1, MOD 2 --- */
-    for (int mi = 0; mi < 2; mi++) {
-        auto m = add(mi ? "MOD 2" : "MOD 1", x, 232);
-        int base = mi ? P_MOD2 : P_MOD1, l = m.x + 60, r = m.x + m.w - 60;
-        { auto *q = knob(base + M_RATE, mi ? "LFO 2 RATE" : "LFO 1 RATE", l, Y + 30, 1); q->minText = ".1"; q->maxText = "100"; }
-        auto *src = knob(base + M_SOURCE, mi ? "MOD 2 SOURCE" : "MOD 1 SOURCE", r, Y + 30, 1);
-        src->stepLabels = { "TRI", "SQR", "SAW", "RAMP", "S+H", "EG/PGM" };
-        int bx = m.x + m.w / 2;
-        button(B::SWITCH, base + M_HI, "HI RANGE", bx - 68, Y + 140);
-        button(B::SWITCH, base + M_SYNC, "SYNC", bx, Y + 140);
-        button(B::SWITCH, base + M_KBRESET, "KB RESET", bx + 68, Y + 140);
-        { auto *q = knob(base + M_PITCH, "PITCH AMT", l, Y + 204); q->minText = "-5"; q->maxText = "+5"; }
-        { auto *q = knob(base + M_FILTER, "FILTER AMT", r, Y + 204); q->minText = "-5"; q->maxText = "+5"; }
-        auto *ledp = new LedRow(*this, base + M_PITCH_OSC, { "1", "BOTH", "2" });
-        controls.emplace_back(ledp); addAndMakeVisible(ledp);
-        ledp->setBounds(l - 46, Y + 298, 92, 30);
-        texts.push_back({ { (float)l, (float)Y + 340 }, "PITCH OSC" });
-        { auto *q = knob(base + M_AMT, mi ? "MOD 2 AMT" : "MOD 1 AMT", r, Y + 372); q->minText = "-5"; q->maxText = "+5"; }
-        button(B::CYCLE, base + M_DEST, "DEST", l, Y + 384)->setBounds(l - 50, Y + 384, 100, 50);
-        x += m.w;
-    }
     /* ------------------------------------------------------------ OSCILLATORS --- */
     { auto m = add("OSCILLATORS", x, 240); int l = m.x + 62, r = m.x + m.w - 62;
       auto *o1 = knob(P_O1_OCT, "OCTAVE", l, Y + 34); o1->stepLabels = { "16'", "8'", "4'", "2'" };
       knob(P_O1_WAVE, "WAVE", r, Y + 34);
-      texts.push_back({ { (float)m.x + 14, (float)Y + 40 }, "#1" });
+      texts.push_back({ { (float)m.x + 12, (float)Y + 22 }, "#1" });
       button(B::SWITCH, P_SYNC, "HARD SYNC", l, Y + 128);
       button(B::SWITCH, P_KBRESET, "KB RESET", r, Y + 128);
       auto *o2 = knob(P_O2_OCT, "OCTAVE", l, Y + 192); o2->stepLabels = { "16'", "8'", "4'", "2'" };
       knob(P_O2_WAVE, "WAVE", r, Y + 192);
-      texts.push_back({ { (float)m.x + 14, (float)Y + 198 }, "#2" });
+      texts.push_back({ { (float)m.x + 12, (float)Y + 182 }, "#2" });
       auto *kc = new LedRow(*this, P_KBCTRL, { "LO", "OFF", "HI" });
       controls.emplace_back(kc); addAndMakeVisible(kc);
       kc->setBounds(l - 46, Y + 290, 92, 30);
@@ -467,7 +407,7 @@ void Panel::build()
       const int be[5] = { E_MULTI, E_RESET, E_SYNC, E_LOOP, E_LATCH };
       for (int e = 0; e < 2; e++) {
           int base = e ? P_AEG : P_FEG, y0 = Y + 30 + e * 238;
-          texts.push_back({ { (float)m.x + 16, (float)y0 + 10 }, e ? "AMP" : "FILTER" });
+          texts.push_back({ { (float)m.x + 14, (float)y0 - 1 }, e ? "AMP" : "FILTER" });
           for (int i = 0; i < 4; i++) {
               auto *k = knob(base + ke[i], kn[i], m.x + 54 + i * 64, y0 + 12);
               k->alt = base + kae[i]; k->altLabel = ka[i];
@@ -478,6 +418,48 @@ void Panel::build()
                         [this] { return shift; });
       sh->blink = [this] { return shift; };
       x += m.w; }
+    /* ------------------------------------------------------------ MOD 1, MOD 2 --- */
+    for (int mi = 0; mi < 2; mi++) {
+        auto m = add(mi ? "MOD 2" : "MOD 1", x, 232);
+        int base = mi ? P_MOD2 : P_MOD1, l = m.x + 60, r = m.x + m.w - 60;
+        { auto *q = knob(base + M_RATE, mi ? "LFO 2 RATE" : "LFO 1 RATE", l, Y + 30, 1); q->minText = ".1"; q->maxText = "100"; }
+        auto *src = knob(base + M_SOURCE, mi ? "MOD 2 SOURCE" : "MOD 1 SOURCE", r, Y + 30, 1);
+        src->stepLabels = { "TRI", "SQR", "SAW", "RAMP", "S+H", "EG/PGM" };
+        int bx = m.x + m.w / 2;
+        button(B::SWITCH, base + M_HI, "HI RANGE", bx - 68, Y + 140);
+        button(B::SWITCH, base + M_SYNC, "SYNC", bx, Y + 140);
+        button(B::SWITCH, base + M_KBRESET, "KB RESET", bx + 68, Y + 140);
+        { auto *q = knob(base + M_PITCH, "PITCH AMT", l, Y + 204); q->minText = "-5"; q->maxText = "+5"; }
+        { auto *q = knob(base + M_FILTER, "FILTER AMT", r, Y + 204); q->minText = "-5"; q->maxText = "+5"; }
+        auto *ledp = new LedRow(*this, base + M_PITCH_OSC, { "1", "BOTH", "2" });
+        controls.emplace_back(ledp); addAndMakeVisible(ledp);
+        ledp->setBounds(l - 46, Y + 298, 92, 30);
+        texts.push_back({ { (float)l, (float)Y + 340 }, "PITCH OSC" });
+        { auto *q = knob(base + M_AMT, mi ? "MOD 2 AMT" : "MOD 1 AMT", r, Y + 372); q->minText = "-5"; q->maxText = "+5"; }
+        button(B::CYCLE, base + M_DEST, "DEST", l, Y + 384)->setBounds(l - 50, Y + 384, 100, 50);
+        x += m.w;
+    }
+    /* ------------------------------------------------------------------ GLIDE --- */
+    { auto m = add("GLIDE", x, 108); int c = m.x + m.w / 2;
+      knob(P_GL_TIME, "TIME", c, Y + 30);
+      button(B::CYCLE, P_GL_OSC, "OSC", c, Y + 124);
+      button(B::CYCLE, P_GL_TYPE, "TYPE", c, Y + 190);
+      button(B::SWITCH, P_GL_GATED, "GATED", c, Y + 262);
+      button(B::SWITCH, P_GL_LEGATO, "LEGATO", c, Y + 330);
+      button(B::SWITCH, P_GL_ON, "ON", c, Y + 400);
+      x += m.w; }
+    /* ------------------------------------------------------------ ARPEGGIATOR --- */
+    { auto m = add("ARPEGGIATOR", x, 178); int c = m.x + m.w / 2;
+      { auto *q = knob(P_AR_RATE, "RATE", c - 22, Y + 30, 1); q->minText = "2"; q->maxText = "280"; }
+      button(B::SWITCH, P_AR_SYNC, "SYNC", m.x + m.w - 30, Y + 44);
+      button(B::CYCLE, P_AR_RANGE, "RANGE", c - 44, Y + 140);
+      button(B::SWITCH, P_AR_BF, "BACK/FORTH", c + 30, Y + 140);
+      button(B::SWITCH, P_AR_INVERT, "INVERT", c + 30, Y + 196);
+      auto *pt = knob(P_AR_PATTERN, "PATTERN", c - 22, Y + 252, 1);
+      pt->stepLabels = { "UP", "DWN", "ORDR", "RND", "REC", "SEQ" };
+      button(B::SWITCH, P_AR_ON, "ON", c - 36, Y + 400);
+      button(B::SWITCH, P_AR_LATCH, "LATCH", c + 36, Y + 400);
+      x += m.w; }
     /* ----------------------------------------------------------------- OUTPUT --- */
     { auto m = add("OUTPUT", x, 1816 - x); int c = m.x + m.w / 2;
       knob(P_VOLUME, "VOLUME", c, Y + 30, 1);
@@ -487,27 +469,6 @@ void Panel::build()
 
     /* ---------------------------------------------------------- the EDIT band --- */
     x = 64;
-    { auto m = add("ARP / SEQUENCER", x, 420, true);
-      knob(P_AR_GATE, "GATE LENGTH", m.x + 50, EY + 30);
-      knob(P_AR_SWING, "SWING", m.x + 120, EY + 30);
-      button(B::CYCLE, P_AR_DIV, "CLOCK DIV", m.x + 196, EY + 40);
-      action("REST", m.x + 262, EY + 44, [this] { proc.restRequest.store(1); });
-      action("TIE", m.x + 318, EY + 44, [this] { proc.tieRequest.store(1); });
-      action("CLEAR", m.x + 374, EY + 44, [this] { proc.clearRequest.store(1); });
-      addAndMakeVisible(seqScreen);
-      seqScreen.setBounds(m.x + 12, EY + 128, m.w - 24, 92);
-      x += m.w; }
-    for (int mi = 0; mi < 2; mi++) {
-        auto m = add(mi ? "MOD 2 CONTROL" : "MOD 1 CONTROL", x, 300, true);
-        int base = mi ? P_MOD2 : P_MOD1;
-        knob(base + M_MW, "MOD WHEEL", m.x + 46, EY + 30);
-        knob(base + M_VEL, "VELOCITY", m.x + 116, EY + 30);
-        knob(base + M_AT, "AFTERTOUCH", m.x + 186, EY + 30);
-        knob(base + M_KBTRK, "LFO KB TRK", m.x + 256, EY + 30);
-        button(B::CYCLE, base + M_PGM_SRC, "PGM SOURCE", m.x + 80, EY + 142)->setBounds(m.x + 20, EY + 142, 120, 50);
-        button(B::CYCLE, base + M_PGM_DEST, "PGM DEST", m.x + 220, EY + 142)->setBounds(m.x + 160, EY + 142, 120, 50);
-        x += m.w;
-    }
     { auto m = add("EG EXTRAS", x, 240, true);
       for (int e = 0; e < 2; e++) {
           int base = e ? P_AEG : P_FEG, yy = EY + 34 + e * 98;
@@ -522,16 +483,36 @@ void Panel::build()
       button(B::CYCLE, P_BEND_UP, "BEND UP", m.x + 60, EY + 132);
       button(B::CYCLE, P_BEND_DN, "BEND DOWN", m.x + 160, EY + 132);
       x += m.w; }
-    /* the REVERB, where the scope was: DECAY, MODULATE, TONE, MIX; ON and the SPACE */
-    { auto m = add("REVERB", x, 1816 - x, true);
+    /* the REVERB: DECAY, MODULATE, TONE, MIX; ON and the SPACE */
+    { auto m = add("REVERB", x, 272, true);
       int l = m.x + 58, r = m.x + 144, c = m.x + m.w - 52;
       knob(P_RV_DECAY, "DECAY", l, EY + 28);
       knob(P_RV_MOD, "MODULATE", r, EY + 28);
       knob(P_RV_TONE, "TONE", l, EY + 126);
       knob(P_RV_MIX, "MIX", r, EY + 126);
       button(B::SWITCH, P_RV_ON, "ON", c, EY + 36);
-      button(B::CYCLE, P_RV_TYPE, "SPACE", c, EY + 128)->setBounds(c - 44, EY + 128, 88, 50); }
-
+      button(B::CYCLE, P_RV_TYPE, "SPACE", c, EY + 128)->setBounds(c - 44, EY + 128, 88, 50);   x += m.w; }
+    for (int mi = 0; mi < 2; mi++) {
+        auto m = add(mi ? "MOD 2 CONTROL" : "MOD 1 CONTROL", x, 300, true);
+        int base = mi ? P_MOD2 : P_MOD1;
+        knob(base + M_MW, "MOD WHEEL", m.x + 46, EY + 30);
+        knob(base + M_VEL, "VELOCITY", m.x + 116, EY + 30);
+        knob(base + M_AT, "AFTERTOUCH", m.x + 186, EY + 30);
+        knob(base + M_KBTRK, "LFO KB TRK", m.x + 256, EY + 30);
+        button(B::CYCLE, base + M_PGM_SRC, "PGM SOURCE", m.x + 80, EY + 142)->setBounds(m.x + 20, EY + 142, 120, 50);
+        button(B::CYCLE, base + M_PGM_DEST, "PGM DEST", m.x + 220, EY + 142)->setBounds(m.x + 160, EY + 142, 120, 50);
+        x += m.w;
+    }
+    { auto m = add("ARP / SEQUENCER", x, 1816 - x, true);
+      knob(P_AR_GATE, "GATE LENGTH", m.x + 50, EY + 30);
+      knob(P_AR_SWING, "SWING", m.x + 120, EY + 30);
+      button(B::CYCLE, P_AR_DIV, "CLOCK DIV", m.x + 196, EY + 40);
+      action("REST", m.x + 262, EY + 44, [this] { proc.restRequest.store(1); });
+      action("TIE", m.x + 318, EY + 44, [this] { proc.tieRequest.store(1); });
+      action("CLEAR", m.x + 374, EY + 44, [this] { proc.clearRequest.store(1); });
+      addAndMakeVisible(seqScreen);
+      seqScreen.setBounds(m.x + 12, EY + 128, m.w - 24, 92);
+      x += m.w; }
     /* ------------------------------------------------------------ the header --- */
     addAndMakeVisible(display);
     display.setBounds(1094, 14, 420, 78);
@@ -549,8 +530,7 @@ void Panel::build()
         }), true);
     });
     button(B::CYCLE, P_QUALITY, "QUALITY", 1748, 20)->setBounds(1706, 20, 90, 50);
-    addAndMakeVisible(grime);                /* (last: over everything) */
-    grime.setBounds(0, 0, W, H);
+    grime.setBounds(0, 0, W, H);            /* (painted on the face, under the knobs and switches: never over them) */
 }
 
 /* a knob's fixed parts: its scale, its body and its label */
@@ -566,18 +546,18 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
         float a = -0.75f * PI + 1.5f * PI * (float)i / (float)n;
         bool major = step || i == 0 || i == 10 || i == 5;
         float r0 = ring * 0.5f - (major ? 5.0f : 3.5f), r1 = ring * 0.5f;
-        g.setColour(major ? Colour(0xffdcdcdc) : Colour(0xff8a8d91));
+        g.setColour(major ? Colour(0xffe9e6d6) : Colour(0xffb6b49e));
         g.drawLine(cx + std::sin(a) * r0, cy - std::cos(a) * r0, cx + std::sin(a) * r1, cy - std::cos(a) * r1, major ? 1.4f : 1.0f);
         if (step && i < (int)k.stepLabels.size()) {     /* a rotary switch's positions */
             float rr = r1 + 11.0f;
             g.setFont(Fonts::get().label(9.5f));
-            g.setColour(i == (int)std::lround(k.value()) ? C_WHITE : Colour(0xffa7a9ac));
+            g.setColour(i == (int)std::lround(k.value()) ? C_WHITE : C_DIM);
             g.drawText(k.stepLabels[(size_t)i], juce::Rectangle<float>(cx + std::sin(a) * rr - 22, cy - std::cos(a) * rr - 7, 44, 14).withSizeKeepingCentre(60.0f, 14.0f), juce::Justification::centred, false);
         }
     }
     if (!step && (k.minText.isNotEmpty() || k.maxText.isNotEmpty())) {   /* the scale's ends, beside it */
         g.setFont(Fonts::get().label(9.0f));
-        g.setColour(Colour(0xff9c9ea2));
+        g.setColour(C_DIM);
         float rr = ring * 0.5f + 4.0f;
         if (k.minText.isNotEmpty()) g.drawText(k.minText, juce::Rectangle<float>(cx - rr - 30, cy + rr * 0.42f - 1, 28, 13), juce::Justification::right);
         if (k.maxText.isNotEmpty()) g.drawText(k.maxText, juce::Rectangle<float>(cx + rr + 2, cy + rr * 0.42f - 1, 32, 13), juce::Justification::left);
@@ -586,7 +566,7 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
     float size = d + 26.0f;
     g.drawImage(img, juce::Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
     bool alt = k.alt >= 0 && shift;
-    g.setColour(alt ? amber.brighter(0.3f) : Colour(0xffdcdddf));
+    g.setColour(alt ? amber.brighter(0.3f) : C_TEXT);
     g.setFont(Fonts::get().label(11.5f));
     g.drawFittedText(k.shownLabel(), (int)b.getX() + 1, (int)(b.getY() + ring + 4), (int)b.getWidth() - 2, 17, juce::Justification::centredTop, 1, 0.55f);
 }
@@ -613,23 +593,32 @@ void Panel::paint(juce::Graphics &g)
         screw(g, { (float)CHEEK + 12.0f, y }, 4.6f, 0.4f + y * 0.01f);
         screw(g, { (float)(W - CHEEK) - 12.0f, y }, 4.6f, 1.1f - y * 0.013f);
     }
+    handle(g, { 0, 0, (float)CHEEK, (float)H }, 250.0f, 690.0f);          /* (the case's carrying handles) */
+    handle(g, { (float)(W - CHEEK), 0, (float)CHEEK, (float)H }, 250.0f, 690.0f);
     auto &F = Fonts::get();
     /* the header: the name, set in wide caps, and what it is */
     auto brand = F.heading(34.0f).withExtraKerningFactor(0.30f);
-    juce::String nm = "KONSEQUENT", num = "37";
+    juce::String nm = "KONSEQUENT", num = "73";
     float nw = juce::GlyphArrangement::getStringWidth(brand, nm);
     g.setFont(brand);
-    g.setColour(Colour(0x77000000)); g.drawText(nm, 66, 25, 520, 44, juce::Justification::left);
-    g.setColour(Colour(0xfff2f2f0)); g.drawText(nm, 66, 24, 520, 44, juce::Justification::left);
+    g.setColour(Colour(0x66000000)); g.drawText(nm, 67, 25, 520, 44, juce::Justification::left);
+    g.setColour(C_WHITE); g.drawText(nm, 66, 24, 520, 44, juce::Justification::left);
     auto numf = F.heading(34.0f).withExtraKerningFactor(0.10f);
     g.setFont(numf);
-    g.setColour(amber); g.drawText(num, 66 + (int)nw + 12, 24, 80, 44, juce::Justification::left);
+    {   /* the number: stencilled in yellow on a black plate */
+        float numw = juce::GlyphArrangement::getStringWidth(numf, num);
+        juce::Rectangle<float> pl((float)(66 + (int)nw + 6), 23.0f, numw + 14.0f, 44.0f);
+        g.setColour(Colour(0x70000000)); g.fillRoundedRectangle(pl.translated(1, 2), 3.0f);
+        g.setColour(Colour(0xff131410)); g.fillRoundedRectangle(pl, 3.0f);
+        g.setColour(Colour(0x22ffffff)); g.drawRoundedRectangle(pl.reduced(0.5f), 3.0f, 0.7f);
+        g.setColour(Colour(0xffe3c65c)); g.drawText(num, pl, juce::Justification::centred);
+    }
     float lx = 66 + nw + 12 + juce::GlyphArrangement::getStringWidth(numf, num) + 22;
-    g.setColour(Colour(0xff5a5b5e)); g.drawLine(lx, 30, lx, 62, 1.0f);
-    g.setColour(Colour(0xffb9bbbe));
+    g.setColour(C_DIM); g.drawLine(lx, 30, lx, 62, 1.0f);
+    g.setColour(C_TEXT);
     g.setFont(F.heading(11.0f));
     g.drawText("PARAPHONIC ANALOG MODELLING SYNTHESIZER", (int)lx + 16, 30, 420, 14, juce::Justification::left);
-    g.setColour(Colour(0xff7e8084));
+    g.setColour(C_DIM);
     g.drawText(juce::String::fromUTF8("2 OSC + SUB  \xc2\xb7  LADDER FILTER  \xc2\xb7  MULTIDRIVE  \xc2\xb7  DUO"), (int)lx + 16, 48, 420, 14, juce::Justification::left);
     auto groove = [&](float y) {
         g.setColour(Colour(0xcc000000)); g.drawLine((float)CHEEK + 16, y, (float)(W - CHEEK) - 16, y, 1.0f);
@@ -639,30 +628,29 @@ void Panel::paint(juce::Graphics &g)
     /* the sections */
     for (size_t i = 0; i < modules.size(); i++) {
         auto &m = modules[i];
-        if (i > 0 && modules[i - 1].y == m.y) {
-            g.setColour(Colour(0xaa000000)); g.drawLine((float)m.x, (float)m.y + 2, (float)m.x, (float)(m.y + m.h), 1.0f);
-            g.setColour(Colour(0x14ffffff)); g.drawLine((float)m.x + 1, (float)m.y + 2, (float)m.x + 1, (float)(m.y + m.h), 1.0f);
-        }
-        juce::Rectangle<float> plate((float)m.x + 5.0f, (float)m.y + 20.0f, (float)m.w - 10.0f, (float)m.h - 20.0f);
-        g.setColour(Colour(m.edit ? 0x36000000 : 0x24000000)); g.fillRoundedRectangle(plate, 4.0f);
-        g.setColour(Colour(0x40000000)); g.drawRoundedRectangle(plate, 4.0f, 1.0f);
-        g.setColour(Colour(0x12ffffff)); g.drawLine(plate.getX() + 4, plate.getBottom() + 0.5f, plate.getRight() - 4, plate.getBottom() + 0.5f, 1.0f);
+        /* a frame in white paint (a little worn), the section's name on a black plate riveted over its top line */
+        juce::Rectangle<float> fr((float)m.x + 7.0f, (float)m.y + 9.0f, (float)m.w - 14.0f, (float)m.h - 9.0f);
+        g.setColour(Colour(0xffe2dfcf).withAlpha(0.42f)); g.drawRoundedRectangle(fr, 6.0f, 1.3f);
         auto hf = F.heading(11.5f);
         float tw = juce::GlyphArrangement::getStringWidth(hf, m.title);
         float cx = (float)m.x + (float)m.w * 0.5f, hy = (float)m.y + 9.0f;
-        g.setColour(amber.withAlpha(0.5f));
-        g.drawLine((float)m.x + 12, hy, cx - tw * 0.5f - 8, hy, 1.2f);
-        g.drawLine(cx + tw * 0.5f + 8, hy, (float)(m.x + m.w) - 12, hy, 1.2f);
-        g.setColour(Colour(0xffeceded));
+        juce::Rectangle<float> pl(cx - tw * 0.5f - 12.0f, hy - 10.0f, tw + 24.0f, 20.0f);
+        g.setColour(Colour(0x70000000)); g.fillRoundedRectangle(pl.translated(1.0f, 2.0f), 2.5f);
+        g.setColour(Colour(0xff111209)); g.fillRoundedRectangle(pl, 2.5f);
+        g.setColour(Colour(0x26ffffff)); g.drawLine(pl.getX() + 2, pl.getY() + 0.8f, pl.getRight() - 2, pl.getY() + 0.8f, 0.7f);
+        for (float rx : { pl.getX() + 4.5f, pl.getRight() - 4.5f }) {      /* (its rivets) */
+            juce::ColourGradient rg(Colour(0xffb8bab0), rx - 1.0f, hy - 1.0f, Colour(0xff35362f), rx + 1.5f, hy + 1.5f, true);
+            g.setGradientFill(rg); g.fillEllipse(rx - 1.7f, hy - 1.7f, 3.4f, 3.4f);
+        }
+        g.setColour(C_WHITE);
         g.setFont(hf);
         g.drawText(m.title, juce::Rectangle<float>(cx - tw * 0.5f - 4, hy - 8, tw + 8, 16), juce::Justification::centred);
     }
     /* the EG rows' divider, the oscillators' divider */
     for (auto &m : modules) {
         if (m.title == "ENVELOPE GENERATORS" || m.title == "OSCILLATORS") {
-            float y = m.title == "OSCILLATORS" ? (float)m.y + 178.0f : (float)m.y + 250.0f;
-            g.setColour(Colour(0x90000000)); g.drawLine((float)m.x + 16, y, (float)(m.x + m.w) - 16, y, 1.0f);
-            g.setColour(Colour(0x14ffffff)); g.drawLine((float)m.x + 16, y + 1, (float)(m.x + m.w) - 16, y + 1, 1.0f);
+            float y = m.title == "OSCILLATORS" ? (float)m.y + 170.0f : (float)m.y + 250.0f;
+            g.setColour(Colour(0xffe2dfcf).withAlpha(0.28f)); g.drawLine((float)m.x + 20, y, (float)(m.x + m.w) - 20, y, 1.0f);
         }
     }
     /* the EDIT band's title */
@@ -674,17 +662,18 @@ void Panel::paint(juce::Graphics &g)
             juce::String s = t.second.startsWith("#") ? t.second.substring(1) : t.second;
             float w = juce::GlyphArrangement::getStringWidth(F.heading(10.0f), s) + 10.0f;
             juce::Rectangle<float> r(t.first.x, t.first.y - 8, w, 16);
-            g.setColour(Colour(0xffd9d9d6)); g.drawRoundedRectangle(r, 2.0f, 1.0f);
+            g.setColour(C_WHITE); g.drawRoundedRectangle(r, 2.0f, 1.0f);
             g.drawText(s, r, juce::Justification::centred);
         } else {
-            g.setColour(Colour(0xffc9cacc));
+            g.setColour(C_TEXT);
             g.drawText(t.second, juce::Rectangle<float>(t.first.x - 70, t.first.y - 7, 140, 14), juce::Justification::centred);
         }
     }
+    grime.paint(g);                          /* the dust and the smudges: on the paint, under the knobs */
     for (auto *k : knobs) paintKnob(g, *k);
     /* the footer */
     groove((float)H - 46.0f);
-    g.setColour(Colour(0xff7c7e82));
+    g.setColour(C_DIM);
     g.setFont(F.heading(11.0f));
     g.drawText(juce::String::fromUTF8("EDIT  \xc2\xb7  THE PARAMETERS A HARDWARE PANEL HIDES"), 64, 618 - 10, 600, 14, juce::Justification::left);
     g.drawText(juce::String::fromUTF8("VST3  \xc2\xb7  AU  \xc2\xb7  LV2  \xc2\xb7  STANDALONE  \xc2\xb7  MPC"), 64, H - 36, 500, 20, juce::Justification::left);

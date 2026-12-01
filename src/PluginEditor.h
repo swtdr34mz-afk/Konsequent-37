@@ -146,7 +146,7 @@ public:
     void paint(juce::Graphics &) override;
     void touched(int index);
     KsProcessor &proc;
-    juce::Colour amber{ 0xffffa424 };
+    juce::Colour amber{ 0xff8be872 };      /* (the pilot lamps' green; the name kept) */
     int lastTouched = -1;
     juce::uint32 touchedAt = 0;
     juce::uint32 blinkPhase = 0;
