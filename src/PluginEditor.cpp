@@ -716,6 +716,7 @@ void Panel::paint(juce::Graphics &g)
 
 void Panel::timerCallback()
 {
+    if (int p = watch.poll(proc); p >= 0 && p < KS_NPARAM) touched(p);
     blinkPhase++;
     bool all = shift != shownShift;
     shownShift = shift;
