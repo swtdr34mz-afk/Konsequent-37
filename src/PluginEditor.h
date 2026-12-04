@@ -148,6 +148,7 @@ public:
     explicit Panel(KsProcessor &p);
     void paint(juce::Graphics &) override;
     void touched(int index);
+    swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     KsProcessor &proc;
     juce::Colour amber{ 0xff6cc8ff };      /* (the buttons' ice blue light; the name kept) */
     int lastTouched = -1;
