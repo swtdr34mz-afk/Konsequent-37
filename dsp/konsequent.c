@@ -77,6 +77,7 @@ struct ks {
     int held[NHELD], nheld;              /* in the order played */
     float hvel[NHELD];
     int sus, sustained[128];
+    uint8_t kshift[128];                 /* each key's octave shift as it went down (+64; 0: not down): its key-up uses the same */
     int latched[NHELD], nlatched;        /* the arpeggiator's notes */
     int latch_fresh;                     /* LATCH: the next key starts a new chord */
     /* the voice */
@@ -268,6 +269,7 @@ static void seq_record(ks_t *k, int note)
 
 void ks_note_on(ks_t *k, int note, float vel)
 {
+    if (note >= 0 && note < 128) k->kshift[note] = (uint8_t)(64 + ((int)k->p[P_KB_OCT] - 2) * 12);
     note += ((int)k->p[P_KB_OCT] - 2) * 12;
     if (note < 0 || note > 127) return;
     k->sustained[note] = 0;
@@ -296,7 +298,10 @@ void ks_note_on(ks_t *k, int note, float vel)
 
 void ks_note_off(ks_t *k, int note)
 {
-    note += ((int)k->p[P_KB_OCT] - 2) * 12;
+    /* (the shift the key went down with: a patch with another KB OCTAVE in between would miss it and leave it hanging) */
+    int sh = ((int)k->p[P_KB_OCT] - 2) * 12;
+    if (note >= 0 && note < 128 && k->kshift[note]) { sh = (int)k->kshift[note] - 64; k->kshift[note] = 0; }
+    note += sh;
     if (note < 0 || note > 127) return;
     if (k->sus) { k->sustained[note] = 1; return; }
     held_remove(k, note);
