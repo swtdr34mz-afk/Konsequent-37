@@ -115,6 +115,9 @@ struct ks {
     float o1lp, o2lp, mxhp;              /* the oscillators' edges, the mixer's coupling */
     fx_t *fx;
     int fx_trig;                         /* an attack (for the reverb's SWELL) */
+    unsigned char kcount[128];   /* how often a key is down: a DAW may start a note again before ending it */
+    unsigned kagain[128];   /* when it came again (the old note-off follows at once, in a DAW) */
+    unsigned keyclock;
 };
 
 /* ------------------------------------------------------------------ parameters --- */
@@ -267,7 +270,8 @@ static void seq_record(ks_t *k, int note)
     k->seq_len++;
 }
 
-void ks_note_on(ks_t *k, int note, float vel)
+static void ks_note_off_k(ks_t *k, int note);
+static void ks_note_on_k(ks_t *k, int note, float vel)
 {
     if (note >= 0 && note < 128) k->kshift[note] = (uint8_t)(64 + ((int)k->p[P_KB_OCT] - 2) * 12);
     note += ((int)k->p[P_KB_OCT] - 2) * 12;
@@ -296,7 +300,7 @@ void ks_note_on(ks_t *k, int note, float vel)
     assign(k, 1, vel);
 }
 
-void ks_note_off(ks_t *k, int note)
+static void ks_note_off_k(ks_t *k, int note)
 {
     /* (the shift the key went down with: a patch with another KB OCTAVE in between would miss it and leave it hanging) */
     int sh = ((int)k->p[P_KB_OCT] - 2) * 12;
@@ -343,6 +347,7 @@ void ks_offline(ks_t *k, int on) { if (k->offline != on) { k->offline = on; set_
 
 void ks_all_off(ks_t *k)
 {
+    memset(k->kcount, 0, sizeof k->kcount);
     k->nheld = 0; k->nlatched = 0; k->gate = 0; k->arp_note = -1; k->arp_first = 0; k->arp_gate_on = 0;
     memset(k->sustained, 0, sizeof k->sustained);
     k->fe.stage = k->ae.stage = ST_IDLE; k->fe.lvl = k->ae.lvl = 0;
@@ -570,6 +575,7 @@ static float pgm_source(ks_t *k, int m)
 
 void ks_render(ks_t *k, float *L, float *R, int n)
 {
+    k->keyclock += (unsigned)n;
     const float dt = 1.0f / k->sr;
     const int os = k->os;
     const float odt = 1.0f / k->osr;
@@ -862,3 +868,23 @@ int ks_notes(const ks_t *k, int *n1, int *n2)
 }
 float ks_env(const ks_t *k, int which) { return which ? k->ae.lvl : k->fe.lvl; }
 float ks_lfo(const ks_t *k, int which) { return k->lfo[which & 1].val; }
+
+/* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off): the key
+   counts twice, and the old note-off does not cut the new note (in the arpeggio or a voice) */
+void ks_note_on(ks_t *k, int note, float vel)
+{
+    if (vel <= 0.0f) { ks_note_off(k, note); return; }
+    if (note < 0 || note > 127) { ks_note_on_k(k, note, vel); return; }
+    int k_ = (note);
+    if (k->kcount[k_] > 0) k->kagain[k_] = k->keyclock;
+    if (k->kcount[k_] < 255) k->kcount[k_]++;
+    ks_note_on_k(k, note, vel);
+}
+void ks_note_off(ks_t *k, int note)
+{
+    if (note < 0 || note > 127) { ks_note_off_k(k, note); return; }
+    int k_ = (note);
+    if (k->kcount[k_] > 1 && k->keyclock - k->kagain[k_] < 1024u) { k->kcount[k_]--; return; }
+    k->kcount[k_] = 0;
+    ks_note_off_k(k, note);
+}
