@@ -73,9 +73,9 @@ void KsProcessor::setupRemote()
     remote.addParam(paramId(P_RV_MIX), "Reverb", "PERFORM");
     remote.addAction("panic", "Panic", "PERFORM", [this] { panicRequest = 1; }, K::pad);
     remote.setPresetHooks([this](int d) {
-                              const int n = getNumPrograms();
+                              const int n = numPatches();
                               if (n > 0)
-                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                                  loadPatch((juce::jlimit(0, n - 1, program) + d + n) % n);
                           },
                           [this] { return getProgramName(program); });
     remote.start();
@@ -203,8 +203,16 @@ static bool keptOnProgramChange(int i) { return i == P_QUALITY || i == P_VOLUME;
 
 void KsProcessor::setCurrentProgram(int index)
 {
-    if (index < 0 || index >= getNumPrograms()) return;
+    /* from the host: the program it already shows is no change (it echoes its own value back, after a state too) */
+    if (index < 0 || index >= KS_NPRESETS || index == getCurrentProgram()) return;
+    loadPatch(index);
+}
+
+void KsProcessor::loadPatch(int index)
+{
+    if (index < 0 || index >= numPatches()) return;
     program = index;
+    if (index < KS_NPRESETS) hostProgram = index;
     std::vector<float> v((size_t)KS_NPARAM);
     if (index < KS_NPRESETS) ks_preset_values(index, v.data());
     else v = userPresets[(size_t)(index - KS_NPRESETS)].v;
@@ -219,7 +227,7 @@ void KsProcessor::setCurrentProgram(int index)
 const juce::String KsProcessor::getProgramName(int index)
 {
     if (index >= 0 && index < KS_NPRESETS) return KS_PRESETS[index].name;
-    if (index >= KS_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - KS_NPRESETS)].name;
+    if (index >= KS_NPRESETS && index < numPatches()) return userPresets[(size_t)(index - KS_NPRESETS)].name;
     return {};
 }
 
@@ -274,6 +282,8 @@ void KsProcessor::getStateInformation(juce::MemoryBlock &dest)
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
+    xml->setAttribute("hostProgram", hostProgram);
+    xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     {
         const juce::ScopedLock sl(stateLock);
@@ -287,7 +297,14 @@ void KsProcessor::setStateInformation(const void *data, int size)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
-    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
+    program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 0));
+    hostProgram = juce::jlimit(0, KS_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < KS_NPRESETS ? program : 0));
+    if (program < KS_NPRESETS) hostProgram = program;
+    /* a user patch: found by its name (the folder may have changed since) */
+    auto savedName = xml->getStringAttribute("patchName");
+    if (savedName.isNotEmpty() && program >= KS_NPRESETS && patchName(program) != savedName)
+        for (int i = KS_NPRESETS; i < numPatches(); i++)
+            if (patchName(i) == savedName) { program = i; break; }
     {
         double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
         uiScale.store(v > 0.0 ? (float)juce::jlimit(0.4, 1.5, v) : -1.0f);   /* (-1: never set) */

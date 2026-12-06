@@ -226,7 +226,7 @@ void Display::paint(juce::Graphics &g)
     auto r = getLocalBounds().toFloat();
     paintOled(g, r);
     auto &P = panel.proc;
-    int prog = P.getCurrentProgram();
+    int prog = P.currentPatch();
     const juce::String dot = juce::String::fromUTF8("  \xc2\xb7  ");
     bool duo = P.value(P_DUO) > 0.5f;
     juce::String top = juce::String(prog + 1).paddedLeft('0', 3) + " " +
@@ -259,7 +259,7 @@ void Display::paint(juce::Graphics &g)
 void Display::mouseDown(const juce::MouseEvent &)
 {
     auto &P = panel.proc;
-    const int cur = P.getCurrentProgram();
+    const int cur = P.currentPatch();
     juce::PopupMenu menu;
     juce::StringArray cats;
     for (int i = 0; i < KS_NPRESETS; i++) cats.addIfNotAlreadyThere(KS_PRESETS[i].category);
@@ -273,7 +273,7 @@ void Display::mouseDown(const juce::MouseEvent &)
             }
         menu.addSubMenu(c, sub, true, nullptr, here);
     }
-    const int nu = P.getNumPrograms() - KS_NPRESETS;
+    const int nu = P.numPatches() - KS_NPRESETS;
     juce::PopupMenu user;
     for (int i = 0; i < nu; i++) user.addItem(KS_NPRESETS + i + 1, P.getProgramName(KS_NPRESETS + i), true, KS_NPRESETS + i == cur);
     if (nu == 0) user.addItem(-1, "(SAVE a sound to see it here)", false);
@@ -283,7 +283,7 @@ void Display::mouseDown(const juce::MouseEvent &)
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMinimumWidth(getWidth()),
                        [self](int r) {
                            if (r <= 0 || self == nullptr) return;
-                           self->panel.proc.setCurrentProgram(r - 1);
+                           self->panel.proc.loadPatch(r - 1);
                            self->panel.lastTouched = -1;
                            self->repaint();
                        });
@@ -536,11 +536,11 @@ void Panel::build()
     /* ------------------------------------------------------------ the header --- */
     addAndMakeVisible(display);
     display.setBounds(1094, 14, 420, 78);
-    action("PREV", 1550, 22, [this] { int n = proc.getNumPrograms(); proc.setCurrentProgram((proc.getCurrentProgram() + n - 1) % n); lastTouched = -1; });
-    action("NEXT", 1606, 22, [this] { proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); lastTouched = -1; });
+    action("PREV", 1550, 22, [this] { int n = proc.numPatches(); proc.loadPatch((proc.currentPatch() + n - 1) % n); lastTouched = -1; });
+    action("NEXT", 1606, 22, [this] { proc.loadPatch((proc.currentPatch() + 1) % proc.numPatches()); lastTouched = -1; });
     action("SAVE", 1662, 22, [this] {
         auto *w = new juce::AlertWindow("SAVE PRESET", "A name for this sound:", juce::MessageBoxIconType::NoIcon, this);
-        w->addTextEditor("name", proc.getProgramName(proc.getCurrentProgram()));
+        w->addTextEditor("name", proc.getProgramName(proc.currentPatch()));
         w->addButton("SAVE", 1, juce::KeyPress(juce::KeyPress::returnKey));
         w->addButton("CANCEL", 0, juce::KeyPress(juce::KeyPress::escapeKey));
         w->enterModalState(true, juce::ModalCallbackFunction::create([this, w](int r) {
