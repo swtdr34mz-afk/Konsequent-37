@@ -72,7 +72,7 @@ struct ks {
     float sr, osr;
     int os, quality, offline;
     float p[KS_NPARAM], ps[KS_NPARAM];   /* the parameters, and the knobs smoothed */
-    float smooth;
+    float smooth, smoothSlow, wv[2];
     /* the keys */
     int held[NHELD], nheld;              /* in the order played */
     float hvel[NHELD];
@@ -147,6 +147,7 @@ float ks_get(const ks_t *k, int p) { return p >= 0 && p < KS_NPARAM ? k->p[p] : 
 void ks_defaults(ks_t *k)
 {
     for (int i = 0; i < KS_NPARAM; i++) { k->p[i] = KS_PARAMS[i].def; k->ps[i] = k->p[i]; }
+    k->wv[0] = k->p[P_O1_WAVE]; k->wv[1] = k->p[P_O2_WAVE];
     set_os(k);
 }
 
@@ -176,6 +177,7 @@ void ks_set_rate(ks_t *k, float sr)
     k->os = 0;
     set_os(k);
     k->smooth = 1.0f - expf(-1.0f / (0.004f * k->sr));
+    k->smoothSlow = 1.0f - expf(-1.0f / (0.020f * k->sr));
     k->velk = 1.0f - expf(-1.0f / (0.003f * k->sr));
     if (k->fx) fx_set_rate(k->fx, k->sr);
     ks_all_off(k);
@@ -582,6 +584,10 @@ void ks_render(ks_t *k, float *L, float *R, int n)
     for (int i = 0; i < n; i++) {
         /* the knobs, smoothed */
         for (int p = 0; p < KS_NPARAM; p++) k->ps[p] += (k->p[p] - k->ps[p]) * k->smooth;
+        for (int o = 0; o < 2; o++) {                     /* the WAVE knobs slower (20 ms): a sweep through every wave is no click */
+            int p = o ? P_O2_WAVE : P_O1_WAVE;
+            k->ps[p] = k->wv[o] += (k->p[p] - k->wv[o]) * k->smoothSlow;
+        }
         const float *P = k->ps;
         /* the velocity: a legato note's new velocity glides in over a few ms (a step in the VCA's gain clicks) */
         k->vels += (k->vel - k->vels) * k->velk;
