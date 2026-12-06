@@ -218,5 +218,19 @@ int main(void)
     }
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     ks_free(k);
+    /* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
+       was a bug in SUPER GEMEIN - this keeps it from coming back) */
+    {
+        ks_t *w = ks_new(SR); load(w, 0);
+        ks_param(w, EA(E_S), 1.0f); ks_param(w, EA(E_R), 1.0f);
+        static float l[SR], r[SR];
+        ks_render(w, l, r, SR / 10); ks_note_on(w, 60, 0.8f); ks_render(w, l, r, SR / 2); ks_note_off(w, 60);
+        ks_render(w, l, r, SR); ks_render(w, l, r, SR / 10);
+        double s2 = 0; for (int k = 0; k < SR / 10; k++) s2 += l[k] * l[k] + r[k] * r[k];
+        double rms = sqrt(s2 / (SR / 5));
+        printf("release max: %.4f rms a second after the key\n", rms);
+        CHECK(rms > 0.001, "AMP EG RELEASE at max: still sounds a second after the key");
+        ks_free(w);
+    }
     return fails ? 1 : 0;
 }
