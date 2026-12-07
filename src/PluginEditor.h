@@ -147,7 +147,7 @@ public:
     void touched(int index);
     swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     KsProcessor &proc;
-    juce::Colour amber{ 0xffffa424 };
+    juce::Colour amber{ 0xff36dcf2 };   /* (the lit keys and LEDs: cyan) */
     int lastTouched = -1;
     juce::uint32 touchedAt = 0;
     juce::uint32 blinkPhase = 0;
@@ -188,7 +188,7 @@ private:
     KsProcessor &proc;
     juce::SharedResourcePointer<ks_ui::UiResources> resources;
     ks_ui::Panel panel;
-    szoom::Driver zoom{*this, panel, (float)ks_ui::Panel::W, (float)ks_ui::Panel::H, juce::Colour(0xffffa424), juce::Colour(0xffeceded)};   /* (the section zoom) */
+    szoom::Driver zoom{*this, panel, (float)ks_ui::Panel::W, (float)ks_ui::Panel::H, juce::Colour(0xff36dcf2), juce::Colour(0xffeceded)};   /* (the section zoom) */
     bool ready = false;
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
     swtd::Tips tips { this, "konsequent-37", kTips };

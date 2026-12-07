@@ -8,7 +8,7 @@ Discord post follow.
 
 ## Unreleased
 [minor]
-- The front is back to the look of the first versions (before 0.7). Everything added since stays: the new name, the saved window size, PHONE, tooltips, user patches remembered by name, typing a value.
+- The front is back to the look of the first versions (before 0.7), now with cyan LEDs and lit keys. Everything added since stays: the new name, the saved window size, PHONE, tooltips, user patches remembered by name, typing a value.
 - The ? now sits right beside PHONE, and Section zoom can be switched on or off there (off by default).
 
 ## 0.7.11
