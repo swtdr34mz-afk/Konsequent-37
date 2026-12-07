@@ -1,15 +1,15 @@
 # KONSEQUENT 73 (formerly KONSEQUENT 37) – changes
 
-The newest first. Pull requests put their notes under "## Unreleased
-
-<!-- no-announce -->
-- Mac installer: the VST3 now goes into /Library/Audio/Plug-Ins/VST3/SWTDR34MZ (same as P0RT4L); an older copy right in VST3 is removed, so the DAW does not list it twice.", each point on one line (the notes go into the
+The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
 Discord post follow.
 
 ## Unreleased
+
+<!-- no-announce -->
+- Mac installer: the VST3 now goes into /Library/Audio/Plug-Ins/VST3/SWTDR34MZ (same as P0RT4L); an older copy right in VST3 is removed, so the DAW does not list it twice.
 
 ## 0.7.10
 - Fix: no more click when the WAVE knob jumps (a fast turn or automation): it glides over 20 ms now.
