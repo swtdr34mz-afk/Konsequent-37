@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] HW LINK: KONSEQUENT 73's knobs turn a real Moog Subsequent 37 (or Sub 37) live over MIDI. Program menu (click the display) → HW LINK: pick the MIDI output and channel, CONNECT, then FOLLOW (every knob you turn) or SEND ALL (the whole sound). Oscillators, mixer, filter, both EGs, both mod sections, glide, arp on/latch, bend ranges.
+
+## 0.9.0
+- HW LINK: KONSEQUENT 73's knobs turn a real Moog Subsequent 37 (or Sub 37) live over MIDI. Program menu (click the display) → HW LINK: pick the MIDI output and channel, CONNECT, then FOLLOW (every knob you turn) or SEND ALL (the whole sound). Oscillators, mixer, filter, both EGs, both mod sections, glide, arp on/latch, bend ranges.
 
 ## 0.8.0
 - The front is back to the look of the first versions (before 0.7), now with cyan LEDs and lit keys. Everything added since stays: the new name, the saved window size, PHONE, tooltips, user patches remembered by name, typing a value.
