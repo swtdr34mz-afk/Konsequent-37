@@ -278,10 +278,17 @@ void Display::mouseDown(const juce::MouseEvent &)
     if (nu == 0) user.addItem(-1, "(SAVE a sound to see it here)", false);
     menu.addSeparator();
     menu.addSubMenu("USER", user, true, nullptr, cur >= KS_NPRESETS);
+    menu.addSeparator();
+    menu.addItem(900001, "HW LINK: your Subsequent 37 ...", true, P.hwLink.following());
     juce::Component::SafePointer<Display> self(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMinimumWidth(getWidth()),
                        [self](int r) {
                            if (r <= 0 || self == nullptr) return;
+                           if (r == 900001) {
+                               juce::CallOutBox::launchAsynchronously(self->panel.proc.hwLink.makePanel(),
+                                                                      self->getScreenBounds(), nullptr);
+                               return;
+                           }
                            self->panel.proc.loadPatch(r - 1);
                            self->panel.lastTouched = -1;
                            self->repaint();

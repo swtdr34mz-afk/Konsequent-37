@@ -70,6 +70,7 @@ jobs:
           cd tests && mkdir -p out
           cc -O2 -Wall -o demo demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c ../dsp/fx.c -lm
           ./demo
+          c++ -std=c++17 -Wall -o hwlink hwlink_test.cpp ../dsp/params.c ../dsp/params_data.c && ./hwlink
       - uses: actions/upload-artifact@v4
         with:
           name: KONSEQUENT73-demo-sounds

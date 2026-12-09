@@ -9,6 +9,8 @@
 #include "konsequent.h"
 #include "presets.h"
 #include "SwtdRemote.h"
+#include "HwLink.h"
+#include "HwLinkTable.h"
 
 class KsProcessor : public juce::AudioProcessor
 {
@@ -57,6 +59,8 @@ public:
     static juce::String paramId(int i) { return "p" + juce::String(i); }
     juce::RangedAudioParameter *param(int i) const { return params[(size_t)i]; }
     float value(int i) const { auto *p = params[(size_t)i]; return p->convertFrom0to1(p->getValue()); }
+    /* HW LINK: the knobs turn a real Subsequent 37 (src/HwLink.h) */
+    hw::HwLink hwLink{hw::DEVICE, "KONSEQUENT 73", hw::table(), [this](int p) { return value(p); }};
 
     /* from the editor (the audio thread picks them up) */
     std::atomic<int> restRequest{0}, tieRequest{0}, clearRequest{0}, panicRequest{0};
