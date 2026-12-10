@@ -9,6 +9,7 @@
 #include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 
 juce::String ksValueText(int i, float v);
 
@@ -194,5 +195,6 @@ private:
     swtd::Tips tips { this, "konsequent-37", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "konsequent-37" };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KsEditor)
 };

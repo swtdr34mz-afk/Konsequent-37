@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- [minor] A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - SLOW BLOOM (pad), GLASS DUO (poly) and FOUNDATION (bass). KONSEQUENT 73 is an instrument to learn, not a preset dispenser
+- Already had KONSEQUENT 73? Your own presets stay right where they are, and the old factory presets are kept for you in Presets/Legacy
+- New players get a short welcome card on the first start: start from INIT, learn from the SIGNATURE sounds, share your best sound on Discord - the Preset of the Month ships in the next update
 
 ## 0.9.0
 - HW LINK: KONSEQUENT 73's knobs turn a real Moog Subsequent 37 (or Sub 37) live over MIDI. Program menu (click the display) → HW LINK: pick the MIDI output and channel, CONNECT, then FOLLOW (every knob you turn) or SEND ALL (the whole sound). Oscillators, mixer, filter, both EGs, both mod sections, glide, arp on/latch, bend ranges.

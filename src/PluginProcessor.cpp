@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
 
 /* ------------------------------------------------------------------------------- parameters --- */
@@ -46,6 +47,7 @@ KsProcessor::KsProcessor()
     }
     engine = ks_new(44100.0f);
     uiScale.store(lastScale());
+    keepLegacyBank();
     loadUserPresets();
     setupRemote();
 }
@@ -236,11 +238,37 @@ juce::File KsProcessor::presetFolder()
     return userFolder().getChildFile("Presets");
 }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
+ * written once as their own into the Legacy folder (new players start without it). Their own are never touched. */
+void KsProcessor::keepLegacyBank()
+{
+    bool usedBefore = settingsFile().existsAsFile() || presetFolder().getParentDirectory().isDirectory();
+    if (!welcome::firstRun("KONSEQUENT 73", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    std::vector<float> v((size_t)KS_NPARAM);
+    for (int k = 0; k < KS_NLEGACY; k++) {
+        ks_legacy_values(k, v.data());
+        juce::XmlElement xml("K37PRESET");
+        xml.setAttribute("name", juce::String(KS_LEGACY[k].name));
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < KS_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)v[(size_t)i]);
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(KS_LEGACY[k].name) + ".k37");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
+}
+
 void KsProcessor::loadUserPresets()
 {
     userPresets.clear();
     auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.k37");
     files.sort();
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.k37");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     float def[KS_NPARAM];
     ks_preset_values(0, def);
     for (auto &f : files)

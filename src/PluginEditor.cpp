@@ -765,6 +765,21 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
         if (auto *k = dynamic_cast<ks_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
         return f;
     });
+    if (welcome::pending("KONSEQUENT 73")) {
+        welcome::Card::Info wi;
+        wi.plugin = "KONSEQUENT 73";
+        wi.title = "KONSEQUENT 73";
+        wi.glow = juce::Colour(0xff2fe3ff);
+        for (int i = 1; i < KS_NPRESETS && i <= 3; i++)
+            { juce::String n(KS_PRESETS[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<KsEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 KsEditor::~KsEditor() { KsProcessor::rememberScale(proc.uiScale.load()); }
@@ -774,6 +789,8 @@ void KsEditor::placeHelp() { help.placeBesidePhone({392.0f, 898.0f, 104.0f, 26.0
 
 void KsEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     placeHelp();
     float s = (float)getWidth() / (float)ks_ui::Panel::W;
     zoom.resized();                          /* (the panel's scale, or the zoomed module's) */
