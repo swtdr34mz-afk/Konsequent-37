@@ -66,30 +66,31 @@ static float play(ks_t *k, const ev_t *ev, int nev, float secs, const char *path
 static void load(ks_t *k, int preset)
 {
     float v[KS_NPARAM];
-    ks_preset_values(preset, v);
+    ks_legacy_values(preset, v);
     for (int p = 0; p < KS_NPARAM; p++) ks_param(k, p, v[p]);
     ks_all_off(k);
 }
 static int find(const char *name)
 {
-    for (int i = 0; i < KS_NPRESETS; i++) if (!strcmp(KS_PRESETS[i].name, name)) return i;
+    for (int i = 0; i < KS_NLEGACY; i++) if (!strcmp(KS_LEGACY[i].name, name)) return i;
     return 0;
 }
 
 int main(void)
 {
+    CHECK(KS_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
     ks_t *k = ks_new(SR);
     int bad = 0;
     float rms;
     /* every factory sound: a phrase, finite, not silent, not clipping wildly */
     static const ev_t phrase[] = { { 0.0f, 0.4f, 36, 0.9f }, { 0.5f, 0.4f, 43, 0.7f }, { 1.0f, 0.4f, 48, 1.0f },
                                    { 1.5f, 0.8f, 39, 0.8f }, { 1.6f, 0.6f, 46, 0.8f } };
-    for (int i = 0; i < KS_NPRESETS; i++) {
+    for (int i = 0; i < KS_NLEGACY; i++) {
         load(k, i);
         int b = 0;
         float pk = play(k, phrase, 5, 3.0f, 0, &b, &rms);
         char msg[128];
-        snprintf(msg, sizeof msg, "%-14s peak %.2f rms %.3f", KS_PRESETS[i].name, pk, rms);
+        snprintf(msg, sizeof msg, "%-14s peak %.2f rms %.3f", KS_LEGACY[i].name, pk, rms);
         CHECK(b == 0 && pk > 0.01f && pk < 4.0f, msg);
     }
     /* the demo sounds */
@@ -236,12 +237,12 @@ int main(void)
        with the same keys on the new patch alone, so a patch that rings on by design does not count */
     {
         static float hl[1024], hr[1024], hv[KS_NPARAM];
-        for (int k = 0; k < KS_NPRESETS; k++) {
-            int k2 = (k + 1) % KS_NPRESETS;
+        for (int k = 0; k < KS_NLEGACY; k++) {
+            int k2 = (k + 1) % KS_NLEGACY;
             double res[2];
             for (int pass = 0; pass < 2; pass++) {
                 ks_t *w = ks_new(SR);
-                ks_preset_values(pass ? k2 : k, hv);
+                ks_legacy_values(pass ? k2 : k, hv);
                 for (int i = 0; i < KS_NPARAM; i++) ks_param(w, i, hv[i]);
                 double s2 = 0;
                 int total = SR / 10 + (pass ? 0 : SR / 10) + SR / 20 + SR * 12 + SR / 10;
@@ -249,7 +250,7 @@ int main(void)
                     if (step == 0) { int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; ks_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 1) { ks_note_on(w, 60, 0.8f); ks_note_on(w, 64, 0.8f); int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; ks_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 2) {
-                        if (!pass) { ks_preset_values(k2, hv); for (int i = 0; i < KS_NPARAM; i++) ks_param(w, i, hv[i]); }
+                        if (!pass) { ks_legacy_values(k2, hv); for (int i = 0; i < KS_NPARAM; i++) ks_param(w, i, hv[i]); }
                         int M = SR / 20; while (M > 0) { int m = M > 1024 ? 1024 : M; ks_render(w, hl, hr, m); M -= m; t += m; }
                         ks_note_off(w, 60); ks_note_off(w, 64);
                         continue;
@@ -280,7 +281,7 @@ int main(void)
         static float fl[64], fr[64], pv[KS_NPARAM];
         for (int it = 0; it < 120; it++) {
             ks_t *w = ks_new(48000.0f);
-            ks_preset_values(it % KS_NPRESETS, pv);
+            ks_legacy_values(it % KS_NLEGACY, pv);
             for (int i = 0; i < KS_NPARAM; i++) ks_param(w, i, it >= 30 ? RNDV(i) : pv[i]);
             NOTE(48); NOTE(55); NOTE(60); NOTE(64);
             for (int b = 0; b < 48000 / 64; b++) {
@@ -313,7 +314,7 @@ int main(void)
         const char *worstWhat = "";
         for (unsigned e = 0; e < sizeof evs / sizeof evs[0]; e++) {
             ks_t *w = ks_new(48000.0f);
-            ks_preset_values(0, pv);
+            ks_legacy_values(0, pv);
             pv[evs[e].p] = evs[e].from;
             for (int i = 0; i < KS_NPARAM; i++) ks_param(w, i, pv[i]);
             NOTE(48); NOTE(55); NOTE(60);

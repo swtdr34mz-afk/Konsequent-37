@@ -305,7 +305,7 @@ int main(int argc, char **argv)
         q.d(effSetSampleRate, 0, 0, nullptr, 44100.0f);
         q.d(effSetBlockSize, 0, 512);
         q.d(effOpen);
-        q.d(effSetProgram, 0, 2);
+        q.d(effSetProgram, 0, 6);
         prepare(q, 512);
         auto out = render(q, LEN, phrase(LEN), blocks);
         q.d(effMainsChanged, 0, 0);
@@ -399,7 +399,7 @@ int main(int argc, char **argv)
     /* INIT: a press gives the INIT sound (CUTOFF open), the host told, and INIT is off again */
     {
         int cut = param(p, "Cutoff"), ini = param(p, "Init");
-        p.d(effSetProgram, 0, 2);
+        p.d(effSetProgram, 0, 6);
         p.e->setParameter(p.e, cut, 0.2f);
         automated = 0;
         p.e->setParameter(p.e, ini, 1.0f);
@@ -460,7 +460,7 @@ int main(int argc, char **argv)
         int qi = param(p, "Quality");
         double c[4];
         for (int q = 0; q < 4; q++) {
-            p.d(effSetProgram, 0, 2);
+            p.d(effSetProgram, 0, 6);
             p.e->setParameter(p.e, qi, 0.25f * (float)q);
             render(p, 44100 * 4, {{0, 0x90, 36, 100}, {0, 0x90, 43, 100}}, {256}, &c[q]);
             render(p, 44100 * 3, {{0, 0xB0, 123, 0}}, {256});

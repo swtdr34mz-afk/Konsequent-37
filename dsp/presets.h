@@ -10,7 +10,10 @@ extern "C" {
 typedef struct { int p; float v; } ks_set_t;            /* a parameter and its value; p -1 ends a list */
 typedef struct { const char *name, *category; const ks_set_t *set; } ks_preset_t;
 extern const ks_preset_t KS_PRESETS[];
-extern const int KS_NPRESETS;
+extern const int KS_NPRESETS;                 /* INIT PATCH + three SIGNATURE sounds */
+extern const ks_preset_t KS_LEGACY[];                /* the old bank (Legacy folder, MPC, tests) */
+extern const int KS_NLEGACY;
+void ks_legacy_values(int i, float *out);
 void ks_preset_values(int i, float *out);               /* every parameter's value in factory sound i (KS_NPARAM) */
 
 #ifdef __cplusplus

@@ -53,6 +53,7 @@ public:
     std::vector<UserPreset> userPresets;
     static juce::File presetFolder();
     void loadUserPresets();
+    void keepLegacyBank();
     int savePreset(const juce::String &name);
 
     juce::AudioProcessorValueTreeState apvts;

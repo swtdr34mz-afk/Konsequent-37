@@ -64,12 +64,12 @@ public:
         addParam(mpc::intParam("seqlen", "Seq Len", 0, KS_SEQ_MAX, 0));
 
         /* the factory sounds as the MPC's programs (QUALITY and VOLUME as they start) */
-        for (int k = 0; k < KS_NPRESETS; k++) {
+        for (int k = 0; k < KS_NPRESETS + KS_NLEGACY; k++) {   /* the factory, then the old bank (the MPC keeps no folder) */
             float v[KS_NPARAM];
-            ks_preset_values(k, v);
+            if (k < KS_NPRESETS) ks_preset_values(k, v); else ks_legacy_values(k - KS_NPRESETS, v);
             std::vector<float> pv((size_t)kNumParams, 0.0f);
             for (int p = 0; p < KS_NPARAM; p++) pv[(size_t)mpcIndex(p)] = keptOnProgram(p) ? defaultOf(p) : v[p];
-            addProgram(KS_PRESETS[k].name, pv);
+            addProgram(k < KS_NPRESETS ? KS_PRESETS[k].name : KS_LEGACY[k - KS_NPRESETS].name, pv);
         }
         engine = ks_new(44100.0f);
         rate = 44100.0;

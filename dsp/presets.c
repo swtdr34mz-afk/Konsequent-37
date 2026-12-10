@@ -220,7 +220,7 @@ static const ks_set_t S_FROZEN[] = {   /* DECAY at HOLD: play, and the space sta
     AEG(0.2f, 0.5f, 1.0f, 0.5f), E };
 
 #define P_(n, c, s) { n, c, s }
-const ks_preset_t KS_PRESETS[] = {
+const ks_preset_t KS_LEGACY[] = {
     P_("INIT", "INIT", S_INIT),
     P_("FOUNDATION", "BASS", S_FOUNDATION), P_("GROWL", "BASS", S_GROWL), P_("WIDE REESE", "BASS", S_REESE),
     P_("PLUCK BASS", "BASS", S_PLUCKBASS), P_("ACID LINE", "BASS", S_ACIDLINE), P_("SUB QUAKE", "BASS", S_SUBQUAKE),
@@ -241,11 +241,27 @@ const ks_preset_t KS_PRESETS[] = {
     P_("DUB BASS", "BASS", S_DUBBASS), P_("SPACE LEAD", "LEAD", S_SPACELEAD), P_("SHIMMER", "PAD", S_SHIMMER),
     P_("PLATE KEYS", "KEYS", S_PLATEKEYS), P_("FROZEN", "FX", S_FROZEN),
 };
-const int KS_NPRESETS = (int)(sizeof KS_PRESETS / sizeof KS_PRESETS[0]);
+const int KS_NLEGACY = (int)(sizeof KS_LEGACY / sizeof KS_LEGACY[0]);
 
-void ks_preset_values(int i, float *out)
+void ks_legacy_values(int i, float *out)
 {
     for (int p = 0; p < KS_NPARAM; p++) out[p] = KS_PARAMS[p].def;
-    if (i < 0 || i >= KS_NPRESETS) return;
-    for (const ks_set_t *s = KS_PRESETS[i].set; s->p >= 0; s++) out[s->p] = s->v;
+    if (i < 0 || i >= KS_NLEGACY) return;
+    for (const ks_set_t *s = KS_LEGACY[i].set; s->p >= 0; s++) out[s->p] = s->v;
+}
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (SLOW BLOOM pad, GLASS DUO poly, FOUNDATION bass) -
+ * the rest is the player's to make. LEGACY (KS_LEGACY): the old bank, kept as their own programs for players who had it
+ * (written once to a Legacy folder), for the MPC and the tests. */
+const ks_preset_t KS_PRESETS[] = {
+    P_("INIT PATCH", "INIT", S_INIT),
+    P_("SLOW BLOOM", "SIGNATURE", S_SLOWBLOOM),
+    P_("GLASS DUO", "SIGNATURE", S_GLASSDUO),
+    P_("FOUNDATION", "SIGNATURE", S_FOUNDATION),
+};
+const int KS_NPRESETS = 4;
+static const int KS_PICK[4] = {0, 15, 36, 1};
+void ks_preset_values(int i, float *out)
+{
+    ks_legacy_values(KS_PICK[i < 0 || i >= 4 ? 0 : i], out);
 }
