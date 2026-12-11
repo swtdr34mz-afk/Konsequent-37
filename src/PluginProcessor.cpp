@@ -267,7 +267,7 @@ void KsProcessor::loadUserPresets()
     userPresets.clear();
     userCategories.clear();
     /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
-    auto files = swtd::presets::files(presetFolder(), "*.k37");
+    auto files = swtd::presets::files(presetFolder(), "*.k37", {"KONSEQUENT 37"});
     float def[KS_NPARAM];
     ks_preset_values(0, def);
     for (auto &f : files)
