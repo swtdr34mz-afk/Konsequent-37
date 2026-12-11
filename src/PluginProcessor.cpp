@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String ksValueText(int i, float v)
@@ -89,8 +90,7 @@ void KsProcessor::setupRemote()
  * old name (Documents/KONSEQUENT 37) is copied over, so nobody's sounds go missing with the new name */
 static juce::File userFolder()
 {
-    auto docs = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
-    auto now = docs.getChildFile("KONSEQUENT 73"), old = docs.getChildFile("KONSEQUENT 37");
+    auto now = swtd::folder::of("KONSEQUENT 73"), old = swtd::folder::of("KONSEQUENT 37");
     if (!now.exists() && old.isDirectory()) old.copyDirectoryTo(now);
     return now;
 }
