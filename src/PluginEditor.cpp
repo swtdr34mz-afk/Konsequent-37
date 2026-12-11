@@ -757,6 +757,7 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(ks_ui::Panel::W * 2 / 5, ks_ui::Panel::H * 2 / 5, ks_ui::Panel::W * 3 / 2, ks_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(ks_ui::Panel::W * s), (int)std::lround(ks_ui::Panel::H * s));
+    help.withManual(kManual, juce::String::fromUTF8("KONSEQUENT 73"));
     addAndMakeVisible(help);
     help.withZoom();
     help.onChange = [this] { zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>()); };
