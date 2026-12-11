@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
@@ -274,7 +275,9 @@ void Display::mouseDown(const juce::MouseEvent &)
     }
     const int nu = P.numPatches() - KS_NPRESETS;
     juce::PopupMenu user;
-    for (int i = 0; i < nu; i++) user.addItem(KS_NPRESETS + i + 1, P.getProgramName(KS_NPRESETS + i), true, KS_NPRESETS + i == cur);
+    swtd::presets::addGrouped(user, P.userCategories, cur - KS_NPRESETS, [&](juce::PopupMenu &t, int i) {
+        t.addItem(KS_NPRESETS + i + 1, P.getProgramName(KS_NPRESETS + i), true, KS_NPRESETS + i == cur);
+    });
     if (nu == 0) user.addItem(-1, "(SAVE a sound to see it here)", false);
     menu.addSeparator();
     menu.addSubMenu("USER", user, true, nullptr, cur >= KS_NPRESETS);
