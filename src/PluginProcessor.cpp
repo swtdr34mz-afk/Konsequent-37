@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "PluginProcessor.h"
+#include "SwtdPresets.h"
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
@@ -264,11 +265,9 @@ void KsProcessor::keepLegacyBank()
 void KsProcessor::loadUserPresets()
 {
     userPresets.clear();
-    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.k37");
-    files.sort();
-    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.k37");
-    old.sort();
-    files.addArray(old);   /* (the old bank after the player's own) */
+    userCategories.clear();
+    /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
+    auto files = swtd::presets::files(presetFolder(), "*.k37");
     float def[KS_NPARAM];
     ks_preset_values(0, def);
     for (auto &f : files)
@@ -280,6 +279,7 @@ void KsProcessor::loadUserPresets()
             for (int i = 0; i < KS_NPARAM; i++)
                 u.v[(size_t)i] = juce::jlimit(0.0f, ks_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[i]));
             userPresets.push_back(std::move(u));
+            userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
 }
 
