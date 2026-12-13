@@ -729,9 +729,9 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float drone = k->p[P_DUO] > 0.5f && (int)k->p[P_KBCTRL] == KC_OFF;
         /* each oscillator's slow analog wander: white noise smoothed twice (about 2 cents) */
         {
-            const float a = 2.0f * PI_F * 0.6f * dt;
+            const float a = 2.0f * PI_F * 0.2f * dt;   /* (slower, as OBERBUERGERMEISTER: never a jitter) */
             for (int o = 0; o < 2; o++) {
-                k->drift[o][0] += (rndf(&k->seed) * 7.0f - k->drift[o][0]) * a;
+                k->drift[o][0] += (rndf(&k->seed) * 12.0f - k->drift[o][0]) * a;
                 k->drift[o][1] += (k->drift[o][0] - k->drift[o][1]) * a;
             }
         }
