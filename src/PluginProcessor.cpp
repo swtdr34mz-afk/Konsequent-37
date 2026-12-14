@@ -162,7 +162,6 @@ void KsProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     const juce::ScopedTryLock sl(stateLock);
     int n = buffer.getNumSamples();
     if (!sl.isLocked()) { buffer.clear(); return; }
-    keyboardState.processNextMidiBuffer(midi, 0, n, true);
     sendParams(false);
     ks_offline(engine, isNonRealtime() ? 1 : 0);
     {
