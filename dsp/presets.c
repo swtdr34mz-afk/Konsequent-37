@@ -248,6 +248,7 @@ void ks_legacy_values(int i, float *out)
     for (int p = 0; p < KS_NPARAM; p++) out[p] = KS_PARAMS[p].def;
     if (i < 0 || i >= KS_NLEGACY) return;
     for (const ks_set_t *s = KS_LEGACY[i].set; s->p >= 0; s++) out[s->p] = s->v;
+    ks_migrate_law1(out);   /* (the tables were written in the old PITCH AMT law) */
 }
 
 /* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (SLOW BLOOM pad, GLASS DUO poly, FOUNDATION bass) -

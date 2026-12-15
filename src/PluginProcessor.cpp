@@ -256,7 +256,7 @@ void KsProcessor::keepLegacyBank()
         ks_legacy_values(k, v.data());
         juce::XmlElement xml("K37PRESET");
         xml.setAttribute("name", juce::String(KS_LEGACY[k].name));
-        xml.setAttribute("version", 1);
+        xml.setAttribute("version", KS_LAW);
         for (int i = 0; i < KS_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)v[(size_t)i]);
         auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(KS_LEGACY[k].name) + ".k37");
         if (!f.existsAsFile())
@@ -280,6 +280,7 @@ void KsProcessor::loadUserPresets()
             u.v.resize((size_t)KS_NPARAM);
             for (int i = 0; i < KS_NPARAM; i++)
                 u.v[(size_t)i] = juce::jlimit(0.0f, ks_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[i]));
+            if (xml->getIntAttribute("version", 1) < KS_LAW) ks_migrate_law1(u.v.data());   /* (saved before the measured PITCH AMT law) */
             userPresets.push_back(std::move(u));
             userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
@@ -291,7 +292,7 @@ int KsProcessor::savePreset(const juce::String &name)
     if (clean.isEmpty()) return -1;
     juce::XmlElement xml("K37PRESET");
     xml.setAttribute("name", clean);
-    xml.setAttribute("version", 1);
+    xml.setAttribute("version", KS_LAW);
     for (int i = 0; i < KS_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
     auto folder = presetFolder();
     folder.createDirectory();
@@ -316,6 +317,7 @@ void KsProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("hostProgram", hostProgram);
     xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("law", KS_LAW);
     {
         const juce::ScopedLock sl(stateLock);
         int n = ks_seq_length(engine);
@@ -348,6 +350,11 @@ void KsProcessor::setStateInformation(const void *data, int size)
     auto mlState = juce::ValueTree::fromXml(*xml);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
+    if (xml->getIntAttribute("law", 1) < KS_LAW)   /* a project saved before the measured PITCH AMT law: the same depth */
+        for (int i : {M1(M_PITCH), M2(M_PITCH)}) {
+            auto *p = params[(size_t)i];
+            p->setValueNotifyingHost(p->convertTo0to1(ks_pitch_amt_v1(value(i))));
+        }
 }
 
 juce::AudioProcessorEditor *KsProcessor::createEditor() { return new KsEditor(*this); }
