@@ -1,6 +1,9 @@
 # KONSEQUENT 73 (formerly KONSEQUENT 37) – changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
+- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
+- New: the Mac app has its own icon. <!-- no-announce -->
+- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
@@ -8,6 +11,14 @@ Discord post follow.
 
 ## Unreleased
 - Three new SIGNATURE sounds: SUB MASS (bass), LIQUID LEAD and SLOW TIDE (a sound that moves by itself). The old ones stay in the Legacy folder.
+
+## 0.12.1
+- New knobs: the classic glossy fluted cap with a bright, shimmering spun aluminium top and a white marker
+- New front: finely ground dark metal lit by one lamp, softer reflections in both displays, no more smudges
+- Buttons and LEDs: each lit a little differently, a soft round glow from the lamp behind the cap, lens not always dead centre, caps and knobs a hair off true
+- Labels around the PATTERN and MOD SOURCE switches no longer run into the knob names
+- Every section's controls now sit in the middle of their plate
+- The "?" (manual, tooltips) and the Ko-fi cup now sit in the bottom strip to the right of PHONE
 
 ## 0.12.0
 - Tuned against a real Subsequent 37 (423 measurements from the community, thanks Da Bug):

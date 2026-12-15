@@ -27,7 +27,7 @@ else()
     include(FetchContent)
     FetchContent_Declare(juce
         GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG 8.0.9
+        GIT_TAG 8.0.15
         GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(juce)
 endif()
@@ -44,6 +44,7 @@ else()
 endif()
 
 juce_add_plugin(Konsequent37
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/res/icon.png"    # the app icon (tools/icon/make_icon.py in swtd-common)
     PRODUCT_NAME "KONSEQUENT 73"
     COMPANY_NAME "swtdr34mz"
     BUNDLE_ID "com.swtdr34mz.konsequent37"
@@ -68,7 +69,8 @@ juce_add_binary_data(K37Data SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    res/moogcap0.png res/moogcap1.png res/moogcap2.png res/moogcap3.png)
 
 target_sources(Konsequent37 PRIVATE
     swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp
