@@ -881,7 +881,11 @@ void KsEditor::placeHelp()
     const float W = (float)ks_ui::Panel::W, H = (float)ks_ui::Panel::H, d = 21.0f, gap = 14.0f;
     const juce::Rectangle<float> phone(392.0f, 898.0f, 104.0f, 26.0f);
     const float cy = phone.getCentreY(), hx = phone.getRight() + gap + d * 0.5f, kx = hx + d + gap;
-    help.kofiAt(kx / W, cy / H).place(hx / W, cy / H, d / W);
+    help.place(hx / W, cy / H, d / W);
+    /* the cup: the "?"'s own box moved sideways, so both sit exactly on one line (no rounding of its own) */
+    const int gpx = (int)std::lround(gap * (float)getWidth() / W);
+    help.kofiButton().setBounds(help.getBounds().translated(help.getWidth() + gpx, 0));
+    (void)kx;
 }
 
 void KsEditor::resized()

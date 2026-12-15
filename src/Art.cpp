@@ -251,7 +251,7 @@ Image grime(int w, int h, float scale, juce::uint32 seed)
         g.drawLine(x, y + 0.5f, x2, y2 + 0.5f, 0.3f);
     }
     /* dust: specks, denser toward the bottom and the corners */
-    int n = (int)(W * H / 700.0f);
+    int n = (int)(W * H / 3200.0f);                 /* (sparse: a few specks, not snow) */
     for (int i = 0; i < n; i++) {
         float x = r.next() * W, y = r.next() * H;
         float ex = std::min(x, W - x) / (W * 0.5f), ey = y / H;

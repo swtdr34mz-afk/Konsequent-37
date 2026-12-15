@@ -8,6 +8,7 @@ Discord post follow.
 
 ## Unreleased
 - The "?" and the Ko-fi cup sit on the PHONE button's line, evenly spaced, clear of the groove above
+- Far less dust on the panel
 - Three new SIGNATURE sounds: SUB MASS (bass), LIQUID LEAD and SLOW TIDE (a sound that moves by itself). The old ones stay in the Legacy folder.
 
 ## 0.12.1
