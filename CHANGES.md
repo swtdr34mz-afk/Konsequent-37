@@ -10,6 +10,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.12.1
 - New knobs: the classic glossy fluted cap with a bright, shimmering spun aluminium top and a white marker
 - New front: finely ground dark metal lit by one lamp, softer reflections in both displays, no more smudges
 - Buttons and LEDs: each lit a little differently, a soft round glow from the lamp behind the cap, lens not always dead centre, caps and knobs a hair off true
