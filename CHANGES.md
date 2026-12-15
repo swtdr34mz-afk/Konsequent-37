@@ -7,13 +7,14 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] Tuned against a real Subsequent 37 (423 measurements from the community, thanks Da Bug):
+
+## 0.12.0
+- Tuned against a real Subsequent 37 (423 measurements from the community, thanks Da Bug):
 - Resonance: stronger from the middle on, the filter now starts to sing at about two thirds, as on the hardware
 - MultiDrive: closer to the hardware's character, keeps more even harmonics and gets less harsh at the top
 - Mixer: a full oscillator level now stays a clean, full saw as on the hardware (it was squashing it)
 - MOD PITCH AMT: the hardware's depth law (up to +-4 octaves, fine near the middle); your saved patches and projects keep their depth
 - Envelopes: decay a little longer, the longest attack and release a little shorter, and the amp release never shorter than the hardware's (no click on note off)
-
 
 ## 0.11.7
 - Mac: the download is back (the previous version was released without it). <!-- no-announce -->
