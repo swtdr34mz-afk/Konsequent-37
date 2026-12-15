@@ -68,7 +68,8 @@ juce_add_binary_data(K37Data SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    res/moogcap0.png res/moogcap1.png res/moogcap2.png res/moogcap3.png)
 
 target_sources(Konsequent37 PRIVATE
     swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp

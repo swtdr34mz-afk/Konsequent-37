@@ -69,17 +69,14 @@ void Knob::paint(juce::Graphics &g)
     float d = diameter(), R = d * 0.5f, ring = d + 14.0f;
     float cx = (float)getWidth() * 0.5f, cy = ring * 0.5f + 1.0f;
     float a = -0.75f * PI + 1.5f * PI * (value() / ks_param_max(index()));
-    float rc = R * (size ? 0.64f : 0.6f);
+    /* the Moog marker: a short white line on the black fluted body, turning around the aluminium top */
+    float px = cx, py = cy - R * 0.2f, r0 = R * 0.80f, r1 = R * 1.02f;
     float sx = std::sin(a), sy = -std::cos(a);
-    g.setColour(juce::Colours::black.withAlpha(0.7f));
-    g.drawLine(cx + sx * (rc + 1.5f) + 0.6f, cy + sy * (rc + 1.5f) + 0.8f, cx + sx * (R - 1.0f) + 0.6f, cy + sy * (R - 1.0f) + 0.8f, 2.6f);
-    /* the pointer's paint: not every one as fresh (a little worn, a shade warmer) */
     juce::uint32 v = (juce::uint32)(label.hashCode() ^ (getX() * 31 + getY())) * 2654435761u;
     float wear = (float)((v >> 8) & 255) / 255.0f;
-    g.setColour(Colour(0xfff7f7f5).interpolatedWith(Colour(0xffe9e2d2), wear * 0.6f).withAlpha(0.86f + 0.14f * (1.0f - wear)));
-    g.drawLine(cx + sx * (rc + 1.5f), cy + sy * (rc + 1.5f), cx + sx * (R - 1.0f), cy + sy * (R - 1.0f), size == 2 ? 2.6f : 2.1f);
-    g.setColour(Colour(0x55000000));
-    g.fillEllipse(cx + sx * (rc - 3.2f) - 1.3f, cy + sy * (rc - 3.2f) - 1.3f, 2.6f, 2.6f);
+    g.setColour(Colour(0xfff4f2ec).interpolatedWith(Colour(0xffe6dfcf), wear * 0.6f).withAlpha(0.88f + 0.12f * (1.0f - wear)));
+    float y0 = py + sy * r0 * (sy > 0 ? 1.25f : 1.0f), y1 = py + sy * r1 * (sy > 0 ? 1.3f : 1.0f);
+    g.drawLine(px + sx * r0, y0, px + sx * r1, y1, size == 2 ? 3.0f : 2.2f);
 }
 
 void Knob::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = value(); begin(); }

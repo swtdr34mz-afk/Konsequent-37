@@ -17,7 +17,8 @@ endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 juce_add_console_app(k37_render PRODUCT_NAME "k37_render")
 juce_add_binary_data(K37RenderData SOURCES
-    ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
+    ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png
+    ${R}/res/moogcap0.png ${R}/res/moogcap1.png ${R}/res/moogcap2.png ${R}/res/moogcap3.png)
 target_sources(k37_render PRIVATE render.cpp
     ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
     ${R}/dsp/konsequent.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c ${R}/dsp/fx.c)

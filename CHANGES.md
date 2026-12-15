@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New knobs: the classic glossy fluted cap with the spun aluminium top and a white marker
 
 ## 0.12.0
 - Tuned against a real Subsequent 37 (423 measurements from the community, thanks Da Bug):
