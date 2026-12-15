@@ -138,6 +138,7 @@ struct Module {
     juce::String title;
     int x, y, w, h;
     bool edit = false;                       /* in the EDIT band */
+    int dy = 0;                              /* (how far its controls were moved to sit in the middle) */
 };
 
 class Panel : public juce::Component, private juce::Timer
@@ -161,6 +162,7 @@ private:
     std::vector<std::unique_ptr<Control>> controls;
     std::vector<Module> modules;
     std::vector<Knob *> knobs;
+    void centreSections();
     std::vector<std::pair<juce::Point<float>, juce::String>> texts;   /* small printed labels */
     Display display{ *this };
     SeqScreen seqScreen{ *this };

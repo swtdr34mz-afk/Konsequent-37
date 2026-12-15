@@ -422,6 +422,43 @@ Button *Panel::action(const char *label, int x, int y, std::function<void()> f, 
     return b;
 }
 
+/* every section's controls sit in the middle of its plate, top to bottom: the block of them (with a switch's
+   position names above it, a name pushed under it, the printed tags) is measured and moved as one */
+void Panel::centreSections()
+{
+    for (auto &m : modules) {
+        juce::Rectangle<int> area(m.x, m.y + 20, m.w, m.h - 20);
+        float top = 1e9f, bot = -1e9f;
+        std::vector<juce::Component *> mine;
+        for (auto *c : getChildren()) {
+            if (c == &grime) continue;
+            auto b = c->getBounds();
+            if (!area.contains(b.getCentre())) continue;
+            mine.push_back(c);
+            float t0 = (float)b.getY(), b0 = (float)b.getBottom();
+            if (auto *k = dynamic_cast<Knob *>(c)) {
+                float d = k->diameter(), ring = d + 14.0f;
+                if (!k->stepLabels.empty()) { t0 -= 22.0f; b0 = (float)b.getY() + ring + 4.0f + 17.0f + 16.0f; }
+                else b0 = (float)b.getY() + ring + 4.0f + 16.0f;
+                t0 += 2.0f;
+            }
+            top = std::min(top, t0); bot = std::max(bot, b0);
+        }
+        std::vector<size_t> tx;
+        for (size_t i = 0; i < texts.size(); i++)
+            if (area.contains(texts[i].first.toInt())) {
+                tx.push_back(i);
+                top = std::min(top, texts[i].first.y - 8.0f); bot = std::max(bot, texts[i].first.y + 8.0f);
+            }
+        if (mine.empty()) continue;
+        float pad = 0.5f * ((float)area.getHeight() - (bot - top));
+        int dy = (int)std::lround((float)area.getY() + pad - top);
+        m.dy = dy;
+        for (auto *c : mine) c->setTopLeftPosition(c->getX(), c->getY() + dy);
+        for (auto i : tx) texts[i].first.y += (float)dy;
+    }
+}
+
 void Panel::build()
 {
     using B = Button;
@@ -604,6 +641,7 @@ void Panel::build()
         }), true);
     });
     button(B::CYCLE, P_QUALITY, "QUALITY", 1748, 20)->setBounds(1706, 20, 90, 50);
+    centreSections();
     addAndMakeVisible(grime);                /* (last: over everything) */
     grime.setBounds(0, 0, W, H);
 }
@@ -718,7 +756,7 @@ void Panel::paint(juce::Graphics &g)
     /* the EG rows' divider, the oscillators' divider */
     for (auto &m : modules) {
         if (m.title == "ENVELOPE GENERATORS" || m.title == "OSCILLATORS") {
-            float y = m.title == "OSCILLATORS" ? (float)m.y + 178.0f : (float)m.y + 250.0f;
+            float y = (m.title == "OSCILLATORS" ? (float)m.y + 178.0f : (float)m.y + 250.0f) + (float)m.dy;
             g.setColour(Colour(0x90000000)); g.drawLine((float)m.x + 16, y, (float)(m.x + m.w) - 16, y, 1.0f);
             g.setColour(Colour(0x14ffffff)); g.drawLine((float)m.x + 16, y + 1, (float)(m.x + m.w) - 16, y + 1, 1.0f);
         }
