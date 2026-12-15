@@ -17,9 +17,9 @@ int main(int argc, char **argv)
         proc.setCurrentProgram(preset);
         KsEditor ed(proc);
         auto &panel = ed.getPanel();
-        panel.setTransform({});
         panel.shift = shift;
-        auto img = panel.createComponentSnapshot(panel.getLocalBounds(), true, scale);
+        ed.setSize(ks_ui::Panel::W, ks_ui::Panel::H);     /* (the whole editor: the "?" and Ko-fi sit on it, over the panel) */
+        auto img = ed.createComponentSnapshot(ed.getLocalBounds(), true, scale);
         juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
         f.deleteFile();
         juce::FileOutputStream os(f);

@@ -874,8 +874,14 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 
 KsEditor::~KsEditor() { KsProcessor::rememberScale(proc.uiScale.load()); }
 
-/* the "?": right beside the PHONE button, the same place in every plugin */
-void KsEditor::placeHelp() { help.placeBesidePhone({392.0f, 898.0f, 104.0f, 26.0f}, (float)ks_ui::Panel::W, (float)ks_ui::Panel::H); }
+/* the "?" and the Ko-fi cup: in the bottom strip to the right of PHONE, with air between (not glued to it), on the
+   PHONE button's middle line; the cup right of the "?" */
+void KsEditor::placeHelp()
+{
+    const float W = (float)ks_ui::Panel::W, H = (float)ks_ui::Panel::H, d = 26.0f;
+    const juce::Rectangle<float> phone(392.0f, 898.0f, 104.0f, 26.0f);
+    help.kofiSide(1).place((phone.getRight() + 40.0f + d * 0.5f) / W, phone.getCentreY() / H, d / W);
+}
 
 void KsEditor::resized()
 {
