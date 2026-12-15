@@ -13,7 +13,9 @@ constexpr float SCALE = 2.0f;            /* the images' pixels per panel unit */
 juce::Image panel(int w, int h);         /* the face: black anodised, brushed, lit from above */
 juce::Image sidePlate(int w, int h, bool right);
 juce::Image woodCheek(int w, int h, bool right);   /* the side: oiled walnut, its grain running down, its edge rounded */
-juce::Image knob(float diameter, juce::uint32 variant = 0);   /* the knob without its pointer; each variant its own wear */
+constexpr float KNOB_OUT = 1.14f, KNOB_TOP = 0.66f;   /* the cap's skirt and its aluminium top, by the knob's diameter */
+juce::Image knob(float diameter, juce::uint32 variant = 0);      /* the cap's body (it turns), at SCALE */
+juce::Image knobTop(float diameter, juce::uint32 variant = 0);   /* its spun aluminium top (it keeps the light), at SCALE */
 juce::Image grime(int w, int h, float scale, juce::uint32 seed);   /* dust, smudges, scratches: laid over the panel */
 juce::Image faderCap();
 void releaseCaches();                    /* (the last editor closed) */                  /* 24 x 14 */
