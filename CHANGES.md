@@ -10,6 +10,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- MPC: the pages now use the panel's Moog knobs, as on the VST3.
 
 ## 0.12.1
 - New knobs: the classic glossy fluted cap with a bright, shimmering spun aluminium top and a white marker
