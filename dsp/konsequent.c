@@ -51,9 +51,21 @@ static inline float blamp(float t, float dt)  /* PolyBLAMP: the kink's correctio
 static inline uint32_t rnd(uint32_t *s) { *s ^= *s << 13; *s ^= *s >> 17; *s ^= *s << 5; return *s; }
 static inline float rndf(uint32_t *s) { return (float)(rnd(s) >> 8) * (2.0f / 16777216.0f) - 1.0f; }   /* -1..1 */
 static inline float mtof(float n) { return 440.0f * exp2f((n - 69.0f) / 12.0f); }
+static const float LVLTOP = 0.4f;
+static inline float lvl_curve(float v) { v = v < 0 ? 0 : v > 1 ? 1 : v; return v <= 0.5f ? powf(2.0f * v, 1.5f) : 1.0f + (2.0f * v - 1.0f) * LVLTOP; }   /* (5 = unity; past it, a gentle push) */
 static inline float ktime(float v) { return 0.001f * powf(10000.0f, v); }          /* 1 ms .. 10 s */
+static inline float top_trim(float v) { float v2 = v * v; return 1.0f - 0.19f * v2 * v2; }   /* (attack and release: the top ~20 % shorter, as measured on a Sub 37) */
 static inline float bip(float v) { return (v - 0.5f) * 2.0f; }                    /* -1..1 */
-static inline float curve2(float e) { return e * fabsf(e); }                       /* fine near the middle */
+static inline float curve2(float e) { return e * fabsf(e); }
+static inline float pitch_law(float e) { return e < 0 ? -powf(-e, 1.75f) : powf(e, 1.75f); }   /* (the MOD buses' PITCH AMT) */
+/* a patch from before the measured PITCH AMT law (law 1: +-2 octaves, e|e|): the knob that gives the same depth now */
+void ks_migrate_law1(float *v) { v[M1(M_PITCH)] = ks_pitch_amt_v1(v[M1(M_PITCH)]); v[M2(M_PITCH)] = ks_pitch_amt_v1(v[M2(M_PITCH)]); }
+float ks_pitch_amt_v1(float v)
+{
+    float b = 2.0f * v - 1.0f, semis = 24.0f * b * fabsf(b);
+    float nb = powf(fabsf(semis) / 52.0f, 1.0f / 1.75f);
+    return 0.5f + 0.5f * (semis < 0 ? -nb : nb);
+}                       /* fine near the middle */
 
 /* the clock divisions in quarter notes */
 static const float DIVQ[NDV] = { 16, 8, 4, 3, 8.0f / 3.0f, 1.5f, 1, 2.0f / 3.0f, 0.75f, 0.5f, 1.0f / 3.0f,
@@ -523,7 +535,7 @@ static float env_tick(ks_t *k, env_t *e, int which, float dt, float timescale, i
         if (e->t >= ktime(E[E_DELAY]) * ts) { e->stage = ST_ATTACK; e->t = 0; e->start = e->lvl; }
         break;
     case ST_ATTACK: {
-        float at = ktime(E[E_A]) * ts;
+        float at = ktime(E[E_A]) * (top_trim(E[E_A]) - 0.16f * powf(E[E_A], 16.0f)) * ts;
         if (Ei[E_EXP] > 0.5f) {          /* exponential: an RC charging past the top */
             e->lvl += (1.35f - e->lvl) * (1.0f - expf(-dt / (at * 0.72f)));
         } else e->lvl += dt / at;
@@ -535,7 +547,7 @@ static float env_tick(ks_t *k, env_t *e, int which, float dt, float timescale, i
         if (e->t >= ktime(E[E_HOLD]) * ts) e->stage = ST_DECAY;
         break;
     case ST_DECAY: {
-        float s = E[E_S], tau = ktime(E[E_D]) * ts * kb * 0.25f;
+        float s = E[E_S], tau = ktime(E[E_D]) * ts * kb * 0.29f;   /* (0.29: the Sub 37's decay, measured) */
         e->lvl = s + (e->lvl - s) * expf(-dt / tau);
         if (fabsf(e->lvl - s) < 0.002f) {
             e->lvl = s;
@@ -549,7 +561,7 @@ static float env_tick(ks_t *k, env_t *e, int which, float dt, float timescale, i
         if (loop && gate) e->stage = ST_RELEASE;
         break;
     case ST_RELEASE: {
-        float tau = ktime(E[E_R]) * ts * kb * 0.25f;
+        float tau = ktime(E[E_R]) * top_trim(E[E_R]) * ts * kb * 0.25f + (which == 1 ? 0.0195f : 0.0f);   /* (the Sub's VCA never closes faster than ~45 ms to -20 dB: no click) */
         e->lvl *= expf(-dt / tau);
         if (e->lvl < 0.0005f) {
             e->lvl = 0;
@@ -666,7 +678,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             if (M[M_AT] > 0.0f) f *= 1.0f - M[M_AT] + M[M_AT] * k->at;
             s *= f;
             srcv[m] = s;
-            float pa = curve2(bip(M[M_PITCH])) * 24.0f * s;  /* PITCH AMT: up to +-2 octaves */
+            float pa = pitch_law(bip(M[M_PITCH])) * 52.0f * s;  /* PITCH AMT: up to +-4 octaves, fine near the middle (as measured on a Sub 37) */
             int po = (int)Mi[M_PITCH_OSC];
             if (po != PO_OSC2) ms.pitch1 += pa;
             if (po != PO_OSC1) ms.pitch2 += pa;
@@ -746,7 +758,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float w1 = clampf(P[P_O1_WAVE] + ms.wave1, 0, 1), w2 = clampf(P[P_O2_WAVE] + ms.wave2, 0, 1);
 
         /* the mixer's gains: 5 is unity, past it the filter's input is driven */
-        #define LVL(v) (powf(clampf(v, 0, 1) * 2.0f, 1.5f))
+        #define LVL(v) (lvl_curve(v))
         float g1 = k->p[P_ON_O1] > 0.5f ? LVL(P[P_MX_O1] + ms.o1) : 0;
         float gs = k->p[P_ON_SUB] > 0.5f ? LVL(P[P_MX_SUB] + ms.sub) : 0;
         float g2 = k->p[P_ON_O2] > 0.5f ? LVL(P[P_MX_O2] + ms.o2) : 0;
@@ -765,13 +777,13 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float g0 = k->gprev < 0.0f ? gT : k->gprev;
         k->gprev = gT;
         float res = clampf(k->fsm[1][1] + ms.res, 0, 1);
-        float kq = 4.3f * res * (1.35f - 0.35f * res);         /* (quick in the lower half; self-oscillates at the top) */
+        float kq = 5.2f * powf(res, 0.75f) * (1.0f + 0.04f * res);   /* (measured on a Sub 37: it sings from about 2/3) */
         int slope = (int)k->p[P_SLOPE];
         float drive = clampf(k->fsm[2][1] + ms.drive, 0, 1);
         /* MULTIDRIVE: it pushes the ladder's input (the filter itself starts to growl and squash, as a Moog does) and
            then the OTA/FET stage after it; the level rises a little with it, as on the hardware */
-        float pre = exp2f(drive * 3.6f);                       /* up to +22 dB into the ladder */
-        float gd = 1.0f + drive * drive * 5.0f;
+        float pre = exp2f(drive * 2.8f);                       /* up to +17 dB into the ladder */
+        float gd = 1.0f + drive * drive * 3.0f;
         float post = POSTK(drive, pre, gd);
         /* the VCA's gain: applied inside the oversampled loop, so its ceiling (a soft limit) makes no aliasing */
         float vel_a = 1.0f - P[EA(E_VEL)] * (1.0f - k->vels);
@@ -786,7 +798,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             {
                 float pw = w1 < 2.0f / 3.0f ? 0.5f : 0.5f - 0.44f * (w1 - 2.0f / 3.0f) * 3.0f;
                 float saw = 2.0f * p1 - 1.0f - blep(p1, dt1);
-                saw += 0.07f * (saw * saw - 0.3333f);   /* (an analog ramp's slight curve: a touch of even harmonics) */
+                saw -= 0.07f * (saw * saw - 0.3333f);   /* (an analog ramp's slight curve: a touch of even harmonics) */
                 float q = p1 + 1.0f - pw; q -= floorf(q);
                 float sq = (p1 < pw ? 1.0f : -1.0f) + blep(p1, dt1) - blep(q, dt1) - (2.0f * pw - 1.0f);
                 float tri = 1.0f - 4.0f * fabsf(p1 - 0.5f);
@@ -813,7 +825,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             {
                 float pw = w2 < 2.0f / 3.0f ? 0.5f : 0.5f - 0.44f * (w2 - 2.0f / 3.0f) * 3.0f;
                 float saw = 2.0f * p2 - 1.0f - blep(p2, dt2);
-                saw += 0.07f * (saw * saw - 0.3333f);
+                saw -= 0.07f * (saw * saw - 0.3333f);
                 float q = p2 + 1.0f - pw; q -= floorf(q);
                 float sq = (p2 < pw ? 1.0f : -1.0f) + blep(p2, dt2) - blep(q, dt2) - (2.0f * pw - 1.0f);
                 float tri = 1.0f - 4.0f * fabsf(p2 - 0.5f);
@@ -847,7 +859,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                resonance that changes with the cutoff), the saturation at its input as in the transistor ladder */
             float g = g0 + (gT - g0) * ((float)(s + 1) / (float)os);   /* (the coefficient glides over the sub-samples) */
             float G = g / (1.0f + g), a = 1.0f / (1.0f + g);
-            float xd = mx * 0.36f * pre + 2e-5f * w;   /* (the circuit's own hiss: what starts the filter singing) */
+            float xd = mx * 0.24f * pre + 2e-5f * w;   /* (the circuit's own hiss: what starts the filter singing) */
             float G2 = G * G, G4 = G2 * G2;
             float Sg = G2 * G * a * k->y[0] + G2 * a * k->y[1] + G * a * k->y[2] + a * k->y[3];
             float xin = xd * (1.0f + kq * 0.22f);                /* (part of the input back: the low end resonance takes, partly restored) */
@@ -861,16 +873,16 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                 st[j] = y;
                 u = j == 0 ? tanh_p(y * 1.15f) / 1.15f : y;      /* (the first stage's transistors: a touch of their own warmth) */
             }
-            float fo = st[slope] * 1.35f * (1.0f + 0.5f * res + 1.7f * res * res) * (slope == SL_6 ? 0.85f : 1.0f);
+            float fo = st[slope] * 2.02f * (1.0f + 0.5f * res + 1.7f * res * res) * (slope == SL_6 ? 0.85f : 1.0f);
             /* the OTA (soft, asymmetric) and, from the upper half, the FET pushing it harder: one tanh whose gain rises,
                run with an antiderivative (ADAA) so even full drive makes almost no aliasing */
             float x = fo;
             if (drive > 0.0005f) {
                 float h = drive > 0.45f ? (drive - 0.45f) / 0.55f : 0.0f;
-                float uu = x * gd * (1.0f + 3.0f * h) + 0.15f * drive, du = uu - k->adu;
+                float uu = x * gd * (1.0f + 1.2f * h) + 0.35f * drive, du = uu - k->adu;
                 float y = fabsf(du) > 1e-3f ? (logcosh(uu) - logcosh(k->adu)) / du : tanh_p(0.5f * (uu + k->adu));
                 k->adu = uu;
-                x = (y - tanh_p(0.15f * drive)) * post;
+                x = (y - tanh_p(0.35f * drive)) * post;
             } else k->adu = 0.0f;
             x *= amp * 1.15f;
             acc[s] = tanh_p(x) / 1.15f;          /* (the VCA's own gentle ceiling, oversampled) */
