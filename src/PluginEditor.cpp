@@ -874,13 +874,18 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 
 KsEditor::~KsEditor() { KsProcessor::rememberScale(proc.uiScale.load()); }
 
-/* the "?" and the Ko-fi cup: in the bottom strip to the right of PHONE, with air between (not glued to it), on the
-   PHONE button's middle line; the cup right of the "?" */
+/* the "?" and the Ko-fi cup: in the bottom strip right of PHONE, a little smaller than it and on its middle line,
+   so they keep clear of the groove above; the same air between PHONE, the "?" and the cup */
 void KsEditor::placeHelp()
 {
-    const float W = (float)ks_ui::Panel::W, H = (float)ks_ui::Panel::H, d = 26.0f;
+    const float W = (float)ks_ui::Panel::W, H = (float)ks_ui::Panel::H, d = 21.0f, gap = 14.0f;
     const juce::Rectangle<float> phone(392.0f, 898.0f, 104.0f, 26.0f);
-    help.kofiSide(1).place((phone.getRight() + 40.0f + d * 0.5f) / W, phone.getCentreY() / H, d / W);
+    const float cy = phone.getCentreY(), hx = phone.getRight() + gap + d * 0.5f, kx = hx + d + gap;
+    help.place(hx / W, cy / H, d / W);
+    /* the cup: the "?"'s own box moved sideways, so both sit exactly on one line (no rounding of its own) */
+    const int gpx = (int)std::lround(gap * (float)getWidth() / W);
+    help.kofiButton().setBounds(help.getBounds().translated(help.getWidth() + gpx, 0));
+    (void)kx;
 }
 
 void KsEditor::resized()

@@ -251,18 +251,43 @@ void ks_legacy_values(int i, float *out)
     ks_migrate_law1(out);   /* (the tables were written in the old PITCH AMT law) */
 }
 
-/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (SLOW BLOOM pad, GLASS DUO poly, FOUNDATION bass) -
+/* ------------------------------------------------------ SIGNATURE (v2) --- */
+/* the three sounds a new player meets: a bass, a lead and something that moves - each shows a side of the synth */
+static const ks_set_t S_SIG_BASS[] = {   /* SUB MASS: saw and square an octave down, the sub under them, the ladder snapping shut, a little drive */
+    { P_O1_WAVE, 0.36f }, { P_O2_WAVE, 0.62f }, { P_O2_OCT, OCT_16 }, { P_O2_BEAT, 0.515f },
+    { P_MX_O1, 0.58f }, { P_MX_O2, 0.42f }, { P_MX_SUB, 0.44f },
+    { P_CUTOFF, 0.36f }, { P_RES, 0.24f }, { P_DRIVE, 0.36f }, { P_EGAMT, 0.72f }, { P_KBTRACK, 0.35f },
+    FEG(0.0f, 0.47f, 0.22f, 0.32f), { EF(E_VEL), 0.55f }, AEG(0.0f, 0.55f, 0.88f, 0.3f), { EA(E_VEL), 0.25f },
+    { M1(M_FILTER), 0.66f }, { M1(M_PITCH), 0.5f }, { M1(M_MW), 1.0f }, E };
+static const ks_set_t S_SIG_LEAD[] = {   /* LIQUID LEAD: two saws beating slowly, gliding legato, the filter singing a little, vibrato on the wheel */
+    { P_O1_WAVE, 0.33f }, { P_O2_WAVE, 0.33f }, { P_O2_BEAT, 0.535f },
+    { P_MX_O1, 0.55f }, { P_MX_O2, 0.5f }, { P_MX_SUB, 0.12f },
+    { P_CUTOFF, 0.47f }, { P_RES, 0.42f }, { P_DRIVE, 0.26f }, { P_EGAMT, 0.66f }, { P_KBTRACK, 0.5f },
+    FEG(0.1f, 0.52f, 0.45f, 0.42f), { EF(E_VEL), 0.4f }, AEG(0.14f, 0.5f, 1.0f, 0.4f),
+    { P_GL_ON, 1 }, { P_GL_TIME, 0.27f }, { P_GL_TYPE, GT_LCT }, { P_GL_LEGATO, 1 },
+    { M1(M_RATE), 0.56f }, { M1(M_PITCH), 0.535f }, { M1(M_MW), 1.0f },
+    { P_RV_ON, 1 }, { P_RV_MIX, 0.16f }, { P_RV_DECAY, 0.45f }, E };
+static const ks_set_t S_SIG_MOTION[] = {   /* SLOW TIDE: the filter EG looping, MOD 2 breathing through both waves - one key, a moving sound */
+    { P_O1_WAVE, 0.2f }, { P_O2_WAVE, 0.7f }, { P_O2_OCT, OCT_4 }, { P_O2_FREQ, 0.5f }, { P_O2_BEAT, 0.52f },
+    { P_MX_O1, 0.55f }, { P_MX_O2, 0.4f }, { P_MX_SUB, 0.25f },
+    { P_CUTOFF, 0.42f }, { P_RES, 0.45f }, { P_DRIVE, 0.2f }, { P_EGAMT, 0.74f },
+    FEG(0.55f, 0.62f, 0.25f, 0.6f), { EF(E_LOOP), 1 }, AEG(0.32f, 0.6f, 1.0f, 0.62f),
+    { M2(M_RATE), 0.3f }, { M2(M_DEST), MD_WBOTH }, { M2(M_AMT), 0.68f }, { M2(M_MW), 0.0f },
+    { P_RV_ON, 1 }, { P_RV_MIX, 0.24f }, { P_RV_DECAY, 0.6f }, E };
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (SUB MASS bass, LIQUID LEAD, SLOW TIDE motion) -
  * the rest is the player's to make. LEGACY (KS_LEGACY): the old bank, kept as their own programs for players who had it
  * (written once to a Legacy folder), for the MPC and the tests. */
 const ks_preset_t KS_PRESETS[] = {
     P_("INIT PATCH", "INIT", S_INIT),
-    P_("SLOW BLOOM", "SIGNATURE", S_SLOWBLOOM),
-    P_("GLASS DUO", "SIGNATURE", S_GLASSDUO),
-    P_("FOUNDATION", "SIGNATURE", S_FOUNDATION),
+    P_("SUB MASS", "SIGNATURE", S_SIG_BASS),
+    P_("LIQUID LEAD", "SIGNATURE", S_SIG_LEAD),
+    P_("SLOW TIDE", "SIGNATURE", S_SIG_MOTION),
 };
 const int KS_NPRESETS = 4;
-static const int KS_PICK[4] = {0, 15, 36, 1};
 void ks_preset_values(int i, float *out)
 {
-    ks_legacy_values(KS_PICK[i < 0 || i >= 4 ? 0 : i], out);
+    for (int p = 0; p < KS_NPARAM; p++) out[p] = KS_PARAMS[p].def;
+    if (i < 0 || i >= KS_NPRESETS) return;
+    for (const ks_set_t *s = KS_PRESETS[i].set; s->p >= 0; s++) out[s->p] = s->v;   /* (written in today's PITCH AMT law) */
 }
