@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- MPC: the pages now use the panel's Moog knobs, as on the VST3.
 
 ## 0.12.2
 - The "?" and the Ko-fi cup sit on the PHONE button's line, evenly spaced, clear of the groove above

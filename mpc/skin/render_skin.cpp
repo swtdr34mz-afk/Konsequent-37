@@ -183,18 +183,17 @@ void drawKnob(Graphics &g, const Ctl &c, float t, const String &value, int sel)
         else if ((e >= P_FEG && e < P_AEG + E_COUNT) || (e >= P_RV_ON && e <= P_RV_MIX)) cap = 3;
         else if (e < P_FEG) cap = 4;
     }
-    auto img = ks_art::knob(d, (juce::uint32)(c.p * 7919 + (int)c.cx * 13 + (int)c.cy), cap);
+    auto img = ks_art::knob(d, (juce::uint32)(c.p * 7919 + (int)c.cx * 13 + (int)c.cy));
+    (void)cap;
     float size = d + 26.0f;
     g.drawImage(img, Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
-    /* the pointer: on the knob's top, as seen at the knob's slight angle */
+    /* the Moog marker, as on the VST3's panel: a short white line on the fluted body */
     float R = d * 0.5f, a = -0.75f * PI + 1.5f * PI * t;
-    float ty = cy - ks_art::KNOB_TOP * R * ks_art::KNOB_SIN;
-    float sx = std::sin(a), sy = -std::cos(a) * ks_art::KNOB_COS;
-    float r0 = R * ks_art::KNOB_GRIP * 0.22f, r1 = R * ks_art::KNOB_GRIP * 0.8f;
-    g.setColour(juce::Colours::black.withAlpha(0.75f));
-    g.drawLine(cx + sx * r0, ty + sy * r0, cx + sx * r1, ty + sy * r1, 4.4f);
-    g.setColour(cap == 1 ? Colour(0xff1c1b19) : Colour(0xfff7f7f5));
-    g.drawLine(cx + sx * r0, ty + sy * r0 + 0.3f, cx + sx * r1, ty + sy * r1 + 0.3f, 3.0f);
+    float px = cx, py = cy - R * 0.2f, r0 = R * 0.80f, r1 = R * 1.02f;
+    float sx = std::sin(a), sy = -std::cos(a);
+    g.setColour(Colour(0xfff4f2ec).withAlpha(0.95f));
+    float y0 = py + sy * r0 * (sy > 0 ? 1.25f : 1.0f), y1 = py + sy * r1 * (sy > 0 ? 1.3f : 1.0f);
+    g.drawLine(px + sx * r0, y0, px + sx * r1, y1, 4.0f);
     float ly = cy + ring * 0.5f + 8.0f;
     g.setColour(Colour(0xffe2e3e5));
     g.setFont(F().label(16.0f));
