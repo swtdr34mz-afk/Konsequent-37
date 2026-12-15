@@ -155,9 +155,17 @@ void Button::paint(juce::Graphics &g)
     if (on) {
         /* lit from inside: the glow spills into the hole around the cap (it stays inside the button), the cap's
            middle nearly white over its lamp, deeper colour toward the edges */
-        for (int i = 4; i >= 1; i--) {
-            g.setColour(ac.withAlpha((0.07f + 0.045f * (float)(4 - i)) * t.bright));
-            g.fillRoundedRectangle(b.expanded((float)i * 0.9f + 0.6f), rad + (float)i);
+        {   /* the light that gets out round the cap: a soft round bloom from the lamp behind it (never the cap's
+               rectangle), wider than tall, each one its own size, strength and lean; it fades out inside the button */
+            float var = (float)((h >> 3) & 255) / 255.0f, var2 = (float)((h >> 17) & 255) / 255.0f;
+            float rx = 24.0f + 6.0f * var, sy = 0.38f + 0.12f * var2;
+            juce::Graphics::ScopedSaveState s2(g);
+            g.addTransform(juce::AffineTransform::scale(1.0f, sy, lx, ly).rotated(t.rot * 4.0f, lx, ly));
+            juce::ColourGradient bloom(ac.withAlpha(0.6f * t.bright), lx, ly, ac.withAlpha(0.0f), lx + rx, ly, true);
+            bloom.addColour(0.45, ac.withAlpha(0.34f * t.bright));
+            bloom.addColour(0.75, ac.withAlpha(0.1f * t.bright));
+            g.setGradientFill(bloom);
+            g.fillEllipse(lx - rx, ly - rx, 2 * rx, 2 * rx);
         }
         juce::ColourGradient body(Colour(0xfffffbf2).interpolatedWith(ac, 0.35f), lx, ly, ac.darker(0.35f), lx + 21.0f, ly + 4.0f, true);
         body.addColour(0.45, ac.brighter(0.25f));
