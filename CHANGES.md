@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.12.3
 - MPC: the pages now use the panel's Moog knobs, as on the VST3.
 
 ## 0.12.2
