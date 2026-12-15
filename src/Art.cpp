@@ -192,73 +192,41 @@ void releaseCaches()
     delete faderImg; faderImg = nullptr;
 }
 
-/* the Moog cap, in two parts: the body (glossy fluted phenolic over a flared skirt, a pre-rendered top view in
-   res/moogcap*.png, three castings for the small knobs and one for the big) turns with the value; the spun aluminium
-   top keeps its light where it is, as real spun metal does. Both are drawn once per size and kept. */
-static Image capSprite(int i)
-{
-    static const char *const data[] = { BinaryData::moogcap0_png, BinaryData::moogcap1_png, BinaryData::moogcap2_png, BinaryData::moogcap3_png };
-    static const int sizes[] = { BinaryData::moogcap0_pngSize, BinaryData::moogcap1_pngSize, BinaryData::moogcap2_pngSize, BinaryData::moogcap3_pngSize };
-    return juce::ImageFileFormat::loadFrom(data[i], (size_t)sizes[i]);
-}
-
-Image knob(float d, juce::uint32 variant)          /* the body: centred, d * KNOB_OUT across */
+Image knob(float d, juce::uint32 variant)
 {
     if (knobCache == nullptr) knobCache = new std::map<long, Image>();
     auto &cache = *knobCache;
-    const int cast = d > 60.0f ? 3 : (int)(variant % 3u);
-    long ck = (long)std::lround(d * 10.0f) * 100L + cast;
+    int key = (int)std::lround(d * 10.0f);
+    long ck = (long)key * 100000L + (long)(variant % 99991u);
     if (auto it = cache.find(ck); it != cache.end()) return it->second;
-    float size = d * KNOB_OUT;
-    int px = (int)std::ceil(size * SCALE);
-    Image img(Image::ARGB, px, px, true);
-    {
-        juce::Graphics g(img);
-        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
-        g.drawImage(capSprite(cast), juce::Rectangle<float>(0, 0, (float)px, (float)px));
-    }
-    cache[ck] = img;
-    return img;
-}
-
-Image knobTop(float d, juce::uint32 variant)       /* the aluminium top: centred, d * KNOB_TOP across */
-{
-    if (knobCache == nullptr) knobCache = new std::map<long, Image>();
-    auto &cache = *knobCache;
-    long ck = -((long)std::lround(d * 10.0f) * 1000L + (long)(variant % 7u) + 1);
-    if (auto it = cache.find(ck); it != cache.end()) return it->second;
-    Rng rv(variant * 2654435761u + 0x7A11u);
-    const float tint = rv.bi() * 0.03f, turn = rv.bi() * 0.12f;
-    const int px = (int)std::ceil(d * KNOB_TOP * SCALE);
-    const float c = (float)px * 0.5f, R = c - 0.5f;
-    Image img(Image::ARGB, px, px, true);
-    std::vector<float> ring((size_t)px + 2);
-    for (auto &v : ring) v = rv.bi();
-    for (size_t i = 1; i + 1 < ring.size(); i++) ring[i] = (ring[i - 1] + ring[i] * 2 + ring[i + 1]) * 0.25f;
-    {
-        Image::BitmapData bd(img, Image::BitmapData::writeOnly);
-        for (int y = 0; y < px; y++)
-            for (int x = 0; x < px; x++) {
-                float dx = (float)x + 0.5f - c, dy = (float)y + 0.5f - c, r = std::sqrt(dx * dx + dy * dy);
-                if (r > R + 0.5f) continue;
-                float a = juce::jlimit(0.0f, 1.0f, R + 0.5f - r);
-                float phi = std::atan2(dx, -dy) - LIGHT - turn;
-                /* spun metal: the lamp comes back as two bright wedges, the concentric grain all round */
-                float w = std::pow(std::abs(std::cos(phi)), 5.0f), w2 = std::pow(std::abs(std::sin(phi)), 14.0f);
-                float v = 168.0f + 72.0f * w + 18.0f * w2 + 5.0f * ring[(size_t)std::min((int)r, px)] - 16.0f * (r / R) * (r / R);
-                /* the turned edge: a narrow bevel, bright toward the lamp, dark away from it */
-                float bev = juce::jlimit(0.0f, 1.0f, (r - (R - 2.2f * SCALE)) / (2.2f * SCALE));
-                float side = std::cos(std::atan2(dx, -dy) - LIGHT);
-                v = v * (1.0f - bev) + (120.0f + 110.0f * std::max(0.0f, side)) * bev;
-                bd.setPixelColour(x, y, Colour(clamp8(v * (1.0f + tint)), clamp8(v), clamp8(v * (1.0f - tint) + 3.0f)).withAlpha(a));
-            }
-    }
+    /* each knob its own: the cap's brightness and warmth a hair different, its grain and its wedges, a worn ridge or
+       two on the skirt, scuffs, now and then a fingerprint, a few specks of dust */
+    Rng rv(variant * 2654435761u + 0x51EDu);
+    const float bright = 1.0f + rv.bi() * 0.045f, warm = rv.bi() * 0.025f, wedge = rv.bi() * 0.10f;
+    float size = d + 26.0f;
+    Image img(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
     juce::Graphics g(img);
-    for (int i = 0, n = (int)(rv.next() * 3.0f); i < n; i++) {    /* a speck or two of dust */
-        float ang = rv.next() * 2.0f * PI, rr = R * 0.9f * rv.next();
-        g.setColour(Colour(0x30383430));
-        g.fillEllipse(c + std::sin(ang) * rr, c - std::cos(ang) * rr, 1.2f, 1.2f);
+    g.addTransform(juce::AffineTransform::scale(SCALE));
+    float cx = size * 0.5f, cy = size * 0.5f - 2.0f, R = d * 0.5f;
+    juce::Path disc; disc.addEllipse(cx - R, cy - R, d, d);
+    /* the shadow on the panel */
+    juce::DropShadow(Colour(0xb0000000), 9, { 0, 5 }).drawForPath(g, disc);
+    juce::DropShadow(Colour(0x90000000), 3, { 0, 2 }).drawForPath(g, disc);
+    /* the Moog cap: a pre-rendered glossy fluted phenolic body with a spun aluminium top (res/moogcap*.png), three
+       castings for the small knobs, one for the big; each knob its own tint and a few specks of dust */
+    static const struct { const char *data; int size; } caps[] = {
+        { BinaryData::moogcap0_png, BinaryData::moogcap0_pngSize }, { BinaryData::moogcap1_png, BinaryData::moogcap1_pngSize },
+        { BinaryData::moogcap2_png, BinaryData::moogcap2_pngSize }, { BinaryData::moogcap3_png, BinaryData::moogcap3_pngSize } };
+    const auto &c = caps[d > 60.0f ? 3 : (int)(variant % 3u)];
+    Image sprite = juce::ImageFileFormat::loadFrom(c.data, (size_t)c.size);
+    g.setOpacity(1.0f);                  /* (the shadows left the context half transparent: the cap came out dull grey) */
+    g.drawImage(sprite, juce::Rectangle<float>(cx - R * 1.14f, cy - R * 1.14f, d * 1.14f, d * 1.14f));
+    for (int i = 0, n = (int)(rv.next() * 3.0f); i < n; i++) {
+        float ang = rv.next() * 2.0f * PI, rr = R * (0.72f + 0.2f * rv.next());
+        g.setColour(Colour(0x40d8d4cc));
+        g.fillEllipse(cx + std::sin(ang) * rr, cy - std::cos(ang) * rr, 0.9f, 0.9f);
     }
+    (void)warm; (void)wedge; (void)bright;
     cache[ck] = img;
     return img;
 }

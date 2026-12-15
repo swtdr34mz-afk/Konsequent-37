@@ -82,38 +82,21 @@ Colour lightOf(Colour ac, const Tolerance &t)
 
 void Knob::paint(juce::Graphics &g)
 {
-    /* the whole cap turns (body, flutes and the white line); its aluminium top keeps the lamp where it is. Both parts
-       come drawn once from the cache, so a turn only costs two image blits. */
     float d = diameter(), R = d * 0.5f, ring = d + 14.0f;
     float cx = (float)getWidth() * 0.5f, cy = ring * 0.5f + 1.0f;
     float a = -0.75f * PI + 1.5f * PI * (value() / ks_param_max(index()));
-    juce::uint32 v = (juce::uint32)(label.hashCode() ^ (getX() * 31 + getY())) * 2654435761u;
-    {   /* no knob sits exactly on its printed scale: a hair off, now and then one dead on */
-        auto t = tolerance(v ^ 0x9E37u);
+    /* the Moog marker: a short white line on the black fluted body, turning around the aluminium top */
+    {   /* no knob sits exactly on its printed scale: a hair off, now and then one dead on (as in Panel::paintKnob) */
+        auto t = tolerance((juce::uint32)(label.hashCode() ^ (getX() * 31 + getY())) * 2654435761u ^ 0x9E37u);
         cx += t.dx * 0.8f; cy += t.dy * 0.8f;
     }
-    const float S = ks_art::SCALE;
-    auto body = ks_art::knob(d, v);
-    g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality);
-    g.drawImageTransformed(body, juce::AffineTransform::translation(-(float)body.getWidth() * 0.5f, -(float)body.getHeight() * 0.5f)
-                                     .scaled(1.0f / S).rotated(a).translated(cx, cy));
-    float sx = std::sin(a), sy = -std::cos(a), r0 = R * 0.72f, r1 = R * 0.98f;
+    float px = cx, py = cy - R * 0.2f, r0 = R * 0.80f, r1 = R * 1.02f;
+    float sx = std::sin(a), sy = -std::cos(a);
+    juce::uint32 v = (juce::uint32)(label.hashCode() ^ (getX() * 31 + getY())) * 2654435761u;
     float wear = (float)((v >> 8) & 255) / 255.0f;
-    g.setColour(Colour(0xfff4f2ec).interpolatedWith(Colour(0xffe6dfcf), wear * 0.6f).withAlpha(0.9f + 0.1f * (1.0f - wear)));
-    g.drawLine(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1, size == 2 ? 3.0f : 2.2f);
-    {   /* the lamp on the glossy body: it stays where it is while the cap turns - a soft sheen on the upper left of
-           the fluted ring, the lower right in shadow */
-        float ro = R * ks_art::KNOB_OUT, ri = R * ks_art::KNOB_TOP;
-        juce::Path ringP; ringP.addEllipse(cx - ro, cy - ro, 2 * ro, 2 * ro);
-        ringP.setUsingNonZeroWinding(false); ringP.addEllipse(cx - ri, cy - ri, 2 * ri, 2 * ri);
-        juce::ColourGradient gl(Colour(0x30ffffff), cx - ro * 0.55f, cy - ro * 0.6f, Colour(0x00ffffff), cx + ro * 0.15f, cy + ro * 0.1f, true);
-        g.setGradientFill(gl); g.fillPath(ringP);
-        juce::ColourGradient dk(Colour(0x00000000), cx, cy, Colour(0x50000000), cx + ro * 0.75f, cy + ro * 0.75f, false);
-        g.setGradientFill(dk); g.fillPath(ringP);
-    }
-    auto top = ks_art::knobTop(d, v);
-    float t = d * ks_art::KNOB_TOP;
-    g.drawImage(top, juce::Rectangle<float>(cx - t * 0.5f, cy - t * 0.5f, t, t));
+    g.setColour(Colour(0xfff4f2ec).interpolatedWith(Colour(0xffe6dfcf), wear * 0.6f).withAlpha(0.88f + 0.12f * (1.0f - wear)));
+    float y0 = py + sy * r0 * (sy > 0 ? 1.25f : 1.0f), y1 = py + sy * r1 * (sy > 0 ? 1.3f : 1.0f);
+    g.drawLine(px + sx * r0, y0, px + sx * r1, y1, size == 2 ? 3.0f : 2.2f);
 }
 
 void Knob::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = value(); begin(); }
@@ -646,12 +629,11 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
         if (k.minText.isNotEmpty()) g.drawText(k.minText, juce::Rectangle<float>(cx - rr - 30, cy + rr * 0.42f - 1, 28, 13), juce::Justification::right);
         if (k.maxText.isNotEmpty()) g.drawText(k.maxText, juce::Rectangle<float>(cx + rr + 2, cy + rr * 0.42f - 1, 32, 13), juce::Justification::left);
     }
-    {   /* the cap's shadow on the panel: soft, away from the lamp (the cap itself is the Knob's own paint) */
-        float rs = d * 0.5f * ks_art::KNOB_OUT + 5.0f, sx = cx + 2.5f, sy = cy + 4.0f;
-        juce::ColourGradient sg(Colour(0xa0000000), sx, sy, Colour(0x00000000), sx + rs, sy, true);
-        sg.addColour(0.72, Colour(0x80000000));
-        g.setGradientFill(sg); g.fillEllipse(sx - rs, sy - rs, 2 * rs, 2 * rs);
-    }
+    auto kv = (juce::uint32)(k.label.hashCode() ^ (k.getX() * 31 + k.getY()));
+    auto img = ks_art::knob(d, kv);
+    auto t = tolerance(kv * 2654435761u ^ 0x9E37u);
+    float size = d + 26.0f, ox = t.dx * 0.8f, oy = t.dy * 0.8f;
+    g.drawImage(img, juce::Rectangle<float>(cx - size * 0.5f + ox, cy - size * 0.5f + 2.0f + oy, size, size), juce::RectanglePlacement::stretchToFit);
     bool alt = k.alt >= 0 && shift;
     g.setColour(alt ? amber.brighter(0.3f) : Colour(0xffdcdddf));
     g.setFont(Fonts::get().label(11.5f));
