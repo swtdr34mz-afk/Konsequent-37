@@ -19,6 +19,8 @@ int main(int argc, char **argv)
         auto &panel = ed.getPanel();
         panel.shift = shift;
         ed.setSize(ks_ui::Panel::W, ks_ui::Panel::H);     /* (the whole editor: the "?" and Ko-fi sit on it, over the panel) */
+        for (auto *c : ed.getChildren())                  /* (no first-start welcome card in a picture of the panel) */
+            if (dynamic_cast<welcome::Card *>(c) != nullptr) c->setVisible(false);
         auto img = ed.createComponentSnapshot(ed.getLocalBounds(), true, scale);
         juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
         f.deleteFile();
