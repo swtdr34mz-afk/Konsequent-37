@@ -101,6 +101,7 @@ struct ks {
     int os, quality, offline;
     float p[KS_NPARAM], ps[KS_NPARAM];   /* the parameters, and the knobs smoothed */
     float smooth, smoothSlow, wv[2];
+    float sk[KS_NPARAM];                 /* each knob's own smoothing (switches and choices jump) */
     float smoothF, fsm[3][2], gprev;     /* CUTOFF, RESONANCE, MULTIDRIVE: smoothed in two stages (block-rate and 7-bit
                                             CC steps glide through), the ladder's coefficient from the last sample */
     /* the keys */
@@ -212,9 +213,13 @@ void ks_set_rate(ks_t *k, float sr)
     k->sr = sr > 1000.0f ? sr : 44100.0f;
     k->os = 0;
     set_os(k);
-    k->smooth = 1.0f - expf(-1.0f / (0.004f * k->sr));
+    k->smooth = 1.0f - expf(-1.0f / (0.015f * k->sr));
+    for (int q = 0; q < KS_NPARAM; q++) {
+        int kind = ks_param_info(q)->kind;
+        k->sk[q] = (kind == PK_CHOICE || kind == PK_SWITCH) ? 1.0f : k->smooth;
+    }
     k->smoothSlow = 1.0f - expf(-1.0f / (0.020f * k->sr));
-    k->smoothF = 1.0f - expf(-1.0f / (0.009f * k->sr));
+    k->smoothF = 1.0f - expf(-1.0f / (0.025f * k->sr));
     k->gprev = -1.0f;
     k->velk = 1.0f - expf(-1.0f / (0.003f * k->sr));
     if (k->fx) fx_set_rate(k->fx, k->sr);
@@ -621,14 +626,16 @@ void ks_render(ks_t *k, float *L, float *R, int n)
     const float odt = 1.0f / k->osr;
     for (int i = 0; i < n; i++) {
         /* the knobs, smoothed */
-        for (int p = 0; p < KS_NPARAM; p++) k->ps[p] += (k->p[p] - k->ps[p]) * k->smooth;
+        /* (a knob moved by mouse or host arrives as steps every 10..50 ms: 15 ms of smoothing turns them into one
+           glide; switches and choices take their new value at once) */
+        for (int p = 0; p < KS_NPARAM; p++) k->ps[p] += (k->p[p] - k->ps[p]) * k->sk[p];
         for (int o = 0; o < 2; o++) {                     /* the WAVE knobs slower (20 ms): a sweep through every wave is no click */
             int p = o ? P_O2_WAVE : P_O1_WAVE;
             k->ps[p] = k->wv[o] += (k->p[p] - k->wv[o]) * k->smoothSlow;
         }
         const float *P = k->ps;
-        {   /* the filter's knobs: two smoothing stages of 9 ms - a host sends them once a block and a MIDI CC in 128
-               steps; this way a slow sweep is one smooth glide, no stairs */
+        {   /* the filter's knobs: two smoothing stages of 25 ms - a host or the mouse sends them every 10..50 ms and a
+               MIDI CC in 128 steps; with the resonance up, shorter stages let every step be heard as a little jump */
             static const int FP[3] = { P_CUTOFF, P_RES, P_DRIVE };
             for (int j = 0; j < 3; j++) {
                 k->fsm[j][0] += (k->p[FP[j]] - k->fsm[j][0]) * k->smoothF;

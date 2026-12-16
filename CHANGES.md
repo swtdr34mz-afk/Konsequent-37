@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Smoother knobs: cutoff, resonance and MultiDrive glide over 2 x 25 ms (no more stepping with the resonance up while you turn the cutoff); every other knob glides over 15 ms, switches still jump at once
+- Knobs follow the mouse finer on high-resolution screens
 
 ## 0.12.6
 - Fix: the panel picture for the website and P0RT4L no longer shows the welcome card <!-- no-announce -->
