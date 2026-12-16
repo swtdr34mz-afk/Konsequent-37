@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.12.6
 - Fix: the panel picture for the website and P0RT4L no longer shows the welcome card <!-- no-announce -->
 
 ## 0.12.5
