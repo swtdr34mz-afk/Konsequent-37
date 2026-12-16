@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: the panel picture for the website and P0RT4L no longer shows the welcome card <!-- no-announce -->
 
 ## 0.12.5
 - Filter retuned against a full DEEP SCAN of a Sub 37 (thanks Da Bug): resonance now stays alive with MultiDrive cranked, as on the hardware
