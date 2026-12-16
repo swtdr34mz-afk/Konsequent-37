@@ -106,7 +106,7 @@ void Knob::mouseDrag(const juce::MouseEvent &e)
     float range = ks_param_max(index());
     float sens = e.mods.isShiftDown() ? 900.0f : 220.0f;
     if (ks_param_info(index())->kind == PK_CHOICE) sens = 36.0f * range;
-    setValue(startV - (float)e.getDistanceFromDragStartY() / sens * range);
+    setValue(startV - (e.position.y - e.mouseDownPosition.y) / sens * range);   /* (sub-pixel: a hi-DPI screen moves finer) */
 }
 void Knob::mouseUp(const juce::MouseEvent &) { if (!menuClick) end(); menuClick = false; }
 void Knob::mouseDoubleClick(const juce::MouseEvent &e)
