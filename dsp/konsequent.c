@@ -768,7 +768,8 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         /* the filter's cutoff in octaves above 20 Hz */
         float vel_f = 1.0f - P[EF(E_VEL)] * (1.0f - k->vels);
         float ea = clampf(bip(P[P_EGAMT]) + ms.egamt * 2.0f, -1, 1);
-        float oct = k->fsm[0][1] * 9.966f + (curve2(ea) * 0.6f + ea * 0.4f) * 9.0f * fenv * vel_f +
+        float cto = k->fsm[0][1] - 0.75f;   /* (the knob's last quarter climbs slower: a Sub 37's cutoff tops out near 13.5 kHz) */
+        float oct = k->fsm[0][1] * 9.966f - (cto > 0.0f ? 9.3f * cto * cto : 0.0f) + (curve2(ea) * 0.6f + ea * 0.4f) * 9.0f * fenv * vel_f +
                     (k->c1 - 48.0f) / 12.0f * P[P_KBTRACK] * 2.0f + ms.cutoff;   /* (the key tracking follows the glide, as the hardware's CV does) */
         float hz = 20.0f * exp2f(clampf(oct, -1.0f, 10.2f));
         hz = clampf(hz, 8.0f, 0.42f * k->osr);
@@ -777,14 +778,23 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float g0 = k->gprev < 0.0f ? gT : k->gprev;
         k->gprev = gT;
         float res = clampf(k->fsm[1][1] + ms.res, 0, 1);
-        float kq = 5.2f * powf(res, 0.75f) * (1.0f + 0.04f * res);   /* (measured on a Sub 37: it sings from about 2/3) */
+        float kq = 4.6f * powf(res, 0.8f) * (1.0f + 0.04f * res);   /* (measured on a Sub 37 DEEP SCAN; the cutoff shapes it further below) */
+        {   /* the ladder's loop gain follows the cutoff (measured on a Sub 37: at 3/4 resonance it whistles in the
+               mids but not down low, and the top end sings less) */
+            float lo = log2f(fmaxf(hz, 20.0f) / 20.0f), m;   /* 0 at 20 Hz, ~7.5 at 3.5 kHz, ~9.4 at 13.5 kHz */
+            if (lo < 7.5f) m = 0.8f + (1.2f - 0.8f) * lo / 7.5f;
+            else m = 1.2f + (0.9f - 1.2f) * fminf(1.0f, (lo - 7.5f) / 1.9f);
+            kq *= m;
+        }
         int slope = (int)k->p[P_SLOPE];
         float drive = clampf(k->fsm[2][1] + ms.drive, 0, 1);
         /* MULTIDRIVE: it pushes the ladder's input (the filter itself starts to growl and squash, as a Moog does) and
            then the OTA/FET stage after it; the level rises a little with it, as on the hardware */
-        float pre = exp2f(drive * 2.8f);                       /* up to +17 dB into the ladder */
+        float pre = exp2f(drive * 0.5f);   /* (only +3 dB into the ladder: more drowned its resonance, a Sub 37 keeps it; the drive grows after it) */
         float gd = 1.0f + drive * drive * 3.0f;
         float post = POSTK(drive, pre, gd);
+        /* (the level against MULTIDRIVE, matched to a Sub 37 DEEP SCAN: louder early, as the hardware) */
+        post *= exp2f(drive * (35.83f + drive * (-58.37f + drive * 22.32f)) * 0.16610f);
         /* the VCA's gain: applied inside the oversampled loop, so its ceiling (a soft limit) makes no aliasing */
         float vel_a = 1.0f - P[EA(E_VEL)] * (1.0f - k->vels);
         float amp = aenv * vel_a * clampf(1.0f + ms.vca, 0.0f, 2.0f);
@@ -862,7 +872,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             float xd = mx * 0.24f * pre + 2e-5f * w;   /* (the circuit's own hiss: what starts the filter singing) */
             float G2 = G * G, G4 = G2 * G2;
             float Sg = G2 * G * a * k->y[0] + G2 * a * k->y[1] + G * a * k->y[2] + a * k->y[3];
-            float xin = xd * (1.0f + kq * 0.22f);                /* (part of the input back: the low end resonance takes, partly restored) */
+            float xin = xd;   /* (no input boost with the resonance: a Sub 37 loses its level as the resonance rises) */
             float y4 = (G4 * xin + Sg) / (1.0f + kq * G4);
             float u = tanh_p(xin - kq * y4);
             float st[4];
@@ -873,7 +883,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                 st[j] = y;
                 u = j == 0 ? tanh_p(y * 1.15f) / 1.15f : y;      /* (the first stage's transistors: a touch of their own warmth) */
             }
-            float fo = st[slope] * 2.02f * (1.0f + 0.5f * res + 1.7f * res * res) * (slope == SL_6 ? 0.85f : 1.0f);
+            float fo = st[slope] * 2.02f * (slope == SL_6 ? 0.85f : 1.0f);
             /* the OTA (soft, asymmetric) and, from the upper half, the FET pushing it harder: one tanh whose gain rises,
                run with an antiderivative (ADAA) so even full drive makes almost no aliasing */
             float x = fo;

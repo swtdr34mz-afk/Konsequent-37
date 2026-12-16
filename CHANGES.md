@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Filter retuned against a full DEEP SCAN of a Sub 37 (thanks Da Bug): resonance now stays alive with MultiDrive cranked, as on the hardware
+- Resonance: it now takes level away as it rises (as the hardware does), whistles in the mids from about 3/4 and sings less at the very top; self-oscillation is quieter
+- MultiDrive: its level curve matches the hardware; the cutoff's last quarter tops out near 13.5 kHz like the Sub
 
 ## 0.12.4
 - Look: the Ko-fi cup has a rim now. <!-- no-announce -->
