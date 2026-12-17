@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Windows: no longer needs the Visual C++ runtime installed – fixes the plugin not showing up in some DAWs (e.g. Ableton Live on Windows 10). <!-- no-announce -->
 
 ## 0.13.0
 - Headroom like the hardware: the output now sits about 9 dB lower at the default VOLUME, so MultiDrive can push up to +13 dB like a Sub 37 instead of hitting a ceiling. Turn VOLUME up if you want it louder; your existing projects keep their loudness
