@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] Headroom like the hardware: the output now sits about 9 dB lower at the default VOLUME, so MultiDrive can push up to +13 dB like a Sub 37 instead of hitting a ceiling. Turn VOLUME up if you want it louder; your existing projects keep their loudness
+
+## 0.13.0
+- Headroom like the hardware: the output now sits about 9 dB lower at the default VOLUME, so MultiDrive can push up to +13 dB like a Sub 37 instead of hitting a ceiling. Turn VOLUME up if you want it louder; your existing projects keep their loudness
 - No more hidden squashing: the mixer and VCA stay clean at playing levels, peaks and punch come through (matched to a Sub 37 recorded side by side, thanks Da Bug); a hearing guard at -3 dBFS only catches runaway patches
 - MultiDrive's level curve and the oscillators' edges matched to the same recording: low notes have the hardware's shape, the top end is a touch smoother
 
