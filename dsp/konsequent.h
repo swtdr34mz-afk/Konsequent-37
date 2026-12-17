@@ -107,9 +107,11 @@ void ks_param(ks_t *k, int p, float v);
 float ks_get(const ks_t *k, int p);
 void ks_defaults(ks_t *k);
 /* the PITCH AMT law changed (measured on a Sub 37): patches saved before it (law 1) are moved with this */
-#define KS_LAW 2
+#define KS_LAW 3   /* 2: measured PITCH AMT; 3: VOLUME with headroom */
 float ks_pitch_amt_v1(float v);
-void ks_migrate_law1(float *v);   /* (a whole patch: both MOD buses' PITCH AMT) */
+void ks_migrate_law1(float *v);
+float ks_volume_gain(float v);       /* VOLUME knob -> gain (law 3) */
+float ks_volume_from_v2(float v);    /* an old (law < 3) VOLUME setting -> the knob for the same loudness */   /* (a whole patch: both MOD buses' PITCH AMT) */
 
 void ks_note_on(ks_t *k, int note, float vel);   /* a MIDI note, vel 0..1 */
 void ks_note_off(ks_t *k, int note);

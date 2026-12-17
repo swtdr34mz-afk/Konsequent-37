@@ -59,6 +59,32 @@ static inline float bip(float v) { return (v - 0.5f) * 2.0f; }                  
 static inline float curve2(float e) { return e * fabsf(e); }
 static inline float pitch_law(float e) { return e < 0 ? -powf(-e, 1.75f) : powf(e, 1.75f); }   /* (the MOD buses' PITCH AMT) */
 /* a patch from before the measured PITCH AMT law (law 1: +-2 octaves, e|e|): the knob that gives the same depth now */
+/* VOLUME (law 3): the default 0.7 gives -11 dB, so INIT leaves the room a Sub 37's MultiDrive needs (+13 dB at
+   full); up from there 28.6 dB per knob width, +6 dB at the top; the bottom fades to silence */
+float ks_volume_gain(float v)
+{
+    float g = 0.2783f * powf(10.0f, 2.857f * (v - 0.7f));
+    return v < 0.15f ? g * (v / 0.15f) * (v / 0.15f) : g;
+}
+/* the old VOLUME law (1.6 v^2) -> the knob position that gives the same gain now */
+float ks_volume_from_v2(float v)
+{
+    float g = 1.6f * v * v;
+    if (g <= 0.0f) return 0.0f;
+    float lo = 0.0f, hi = 1.0f;
+    for (int i = 0; i < 40; i++) { float m = 0.5f * (lo + hi); if (ks_volume_gain(m) < g) lo = m; else hi = m; }
+    return 0.5f * (lo + hi);
+}
+/* the output's hearing guard: nothing above -3 dBFS, linear below -5 dBFS (only a runaway patch or a hot
+   VOLUME reaches it) */
+static inline float guard(float x)
+{
+    const float knee = 0.56f, room = 0.7079f - 0.56f;
+    float a = fabsf(x);
+    if (a <= knee) return x;
+    float y = knee + room * tanhf((a - knee) / room);
+    return x < 0.0f ? -y : y;
+}
 void ks_migrate_law1(float *v) { v[M1(M_PITCH)] = ks_pitch_amt_v1(v[M1(M_PITCH)]); v[M2(M_PITCH)] = ks_pitch_amt_v1(v[M2(M_PITCH)]); }
 float ks_pitch_amt_v1(float v)
 {
@@ -800,13 +826,13 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float pre = exp2f(drive * 0.5f);   /* (only +3 dB into the ladder: more drowned its resonance, a Sub 37 keeps it; the drive grows after it) */
         float gd = 1.0f + drive * drive * 3.0f;
         float post = POSTK(drive, pre, gd);
-        /* (the level against MULTIDRIVE, matched to a Sub 37 DEEP SCAN: louder early, as the hardware) */
-        post *= exp2f(drive * (35.83f + drive * (-58.37f + drive * 22.32f)) * 0.16610f);
-        /* the VCA's gain: applied inside the oversampled loop, so its ceiling (a soft limit) makes no aliasing */
+        /* (the level against MULTIDRIVE, matched to a Sub 37 played side by side: +3, +6 and +13.6 dB at 1/4, 1/2 and full) */
+        post *= exp2f(drive * (30.10f + drive * (-45.08f + drive * 22.56f)) * 0.16610f);
+        /* the VCA's gain: applied inside the oversampled loop, so its (far) ceiling makes no aliasing */
         float vel_a = 1.0f - P[EA(E_VEL)] * (1.0f - k->vels);
         float amp = aenv * vel_a * clampf(1.0f + ms.vca, 0.0f, 2.0f);
-        const float edge = 1.0f - expf(-2.0f * PI_F * 15000.0f * odt);   /* (the VCOs' edges, a hair rounded) */
-        const float couple = 1.0f - expf(-2.0f * PI_F * 9.0f * odt);     /* (the mixer's coupling: squares sag a little) */
+        const float edge = 1.0f - expf(-2.0f * PI_F * 5000.0f * odt);   /* (the VCOs' edges rounded as on a Sub 37: matched at C1..C6) */
+        const float couple = 1.0f - expf(-2.0f * PI_F * 28.0f * odt);     /* (the mixer's coupling: a low saw sags and peaks as on the hardware) */
         float acc[MAXOS];
         for (int s = 0; s < os; s++) {
             /* OSC 1 and its wave: triangle -> saw -> square -> narrow pulse */
@@ -868,9 +894,9 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             /* the mixer, its feedback (the mixer's output, a little darkened, back in) */
             float mx = o1 * g1 + subv * gs * 0.9f + o2 * g2 + pink * gn * 1.6f + k->fblp * gf;
             k->mxhp += (mx - k->mxhp) * couple; mx -= k->mxhp;
-            /* the mixer's output stage: generous headroom, then a soft, slightly asymmetric limit (a little even
-               harmonic warmth, and the analog compression that makes a driven bass sit) */
-            mx = (tanh_p(mx * 0.5f + 0.07f) - 0.0698860f) * 2.0f;
+            /* the mixer's output stage: linear at playing levels (the hardware keeps its peaks), a soft, slightly
+               asymmetric limit only when the mixer is driven hot (levels and FDBK up) */
+            mx = (tanh_p(mx * 0.25f + 0.035f) - 0.0349857f) * 4.0f;
             k->fblp += (mx - k->fblp) * 0.35f;
             /* the ladder: four zero-delay one-pole stages, the feedback solved in the same sample (no detuning, no
                resonance that changes with the cutoff), the saturation at its input as in the transistor ladder */
@@ -901,8 +927,8 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                 k->adu = uu;
                 x = (y - tanh_p(0.35f * drive)) * post;
             } else k->adu = 0.0f;
-            x *= amp * 1.15f;
-            acc[s] = tanh_p(x) / 1.15f;          /* (the VCA's own gentle ceiling, oversampled) */
+            x *= amp;
+            acc[s] = tanh_p(x * 0.25f) * 4.0f;   /* (the VCA: linear in play, a soft ceiling only far above, +12 dB) */
         }
         /* down to the output rate */
         float o;
@@ -921,8 +947,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         /* the DC the asymmetry leaves */
         float dc = o - k->dcx + 0.9995f * k->dcy;
         k->dcx = o; k->dcy = dc;
-        float vol = P[P_VOLUME];
-        float out = dc * vol * vol * 1.6f;
+        float out = dc * ks_volume_gain(P[P_VOLUME]);
         fx_params_t fp;
         memset(&fp, 0, sizeof fp);
         fp.rv_on = k->p[P_RV_ON] > 0.5f; fp.rv_type = (int)k->p[P_RV_TYPE];
@@ -931,6 +956,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         fp.rv_pre = 0.06f; fp.rv_size = 0.7f; fp.rv_rate = 0.35f; fp.rv_locut = 0.42f;
         if (fp.rv_on) fx_tick(k->fx, &fp, out, &L[i], &R[i], k->fx_trig);
         else { L[i] = out; R[i] = out; }
+        L[i] = guard(L[i]); R[i] = guard(R[i]);
         k->fx_trig = 0;
     }
     /* the host's position moves on by the block (the arp reads it per sample above) */

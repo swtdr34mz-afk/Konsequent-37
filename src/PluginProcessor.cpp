@@ -280,7 +280,7 @@ void KsProcessor::loadUserPresets()
             u.v.resize((size_t)KS_NPARAM);
             for (int i = 0; i < KS_NPARAM; i++)
                 u.v[(size_t)i] = juce::jlimit(0.0f, ks_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[i]));
-            if (xml->getIntAttribute("version", 1) < KS_LAW) ks_migrate_law1(u.v.data());   /* (saved before the measured PITCH AMT law) */
+            if (xml->getIntAttribute("version", 1) < 2) ks_migrate_law1(u.v.data());   /* (saved before the measured PITCH AMT law) */
             userPresets.push_back(std::move(u));
             userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
@@ -350,11 +350,16 @@ void KsProcessor::setStateInformation(const void *data, int size)
     auto mlState = juce::ValueTree::fromXml(*xml);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
-    if (xml->getIntAttribute("law", 1) < KS_LAW)   /* a project saved before the measured PITCH AMT law: the same depth */
+    const int law = xml->getIntAttribute("law", 1);
+    if (law < 2)   /* a project saved before the measured PITCH AMT law: the same depth */
         for (int i : {M1(M_PITCH), M2(M_PITCH)}) {
             auto *p = params[(size_t)i];
             p->setValueNotifyingHost(p->convertTo0to1(ks_pitch_amt_v1(value(i))));
         }
+    if (law < 3) {   /* a project saved before VOLUME had its headroom: just as loud as it was */
+        auto *p = params[(size_t)P_VOLUME];
+        p->setValueNotifyingHost(p->convertTo0to1(ks_volume_from_v2(value(P_VOLUME))));
+    }
 }
 
 juce::AudioProcessorEditor *KsProcessor::createEditor() { return new KsEditor(*this); }

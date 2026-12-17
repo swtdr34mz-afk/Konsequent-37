@@ -79,6 +79,12 @@ static int find(const char *name)
 int main(void)
 {
     CHECK(KS_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
+    {   /* VOLUME law 3: an old project's setting comes back just as loud; the default leaves 9 dB of room */
+        float v = ks_volume_from_v2(0.7f);
+        CHECK(fabsf(ks_volume_gain(v) - 1.6f * 0.49f) < 0.01f && v < 1.0f, "old VOLUME 0.7 -> same loudness");
+        CHECK(fabsf(20.0f * log10f(ks_volume_gain(0.7f) / (1.6f * 0.49f)) + 9.0f) < 0.2f, "default VOLUME 9 dB lower");
+        CHECK(ks_volume_gain(0.0f) == 0.0f, "VOLUME 0 is silent");
+    }
     ks_t *k = ks_new(SR);
     int bad = 0;
     float rms;
@@ -91,7 +97,7 @@ int main(void)
         float pk = play(k, phrase, 5, 3.0f, 0, &b, &rms);
         char msg[128];
         snprintf(msg, sizeof msg, "%-14s peak %.2f rms %.3f", KS_LEGACY[i].name, pk, rms);
-        CHECK(b == 0 && pk > 0.01f && pk < 4.0f, msg);
+        CHECK(b == 0 && pk > 0.003f && pk < 4.0f, msg);   /* (since VOLUME law 3 the output sits 9 dB lower) */
     }
     /* the demo sounds */
     {
