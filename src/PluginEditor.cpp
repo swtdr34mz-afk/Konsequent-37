@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "PluginEditor.h"
+#include "PatchFolderIO.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "BinaryData.h"
@@ -327,11 +328,20 @@ void Display::mouseDown(const juce::MouseEvent &)
     menu.addSeparator();
     menu.addSubMenu("USER", user, true, nullptr, cur >= KS_NPRESETS);
     menu.addSeparator();
+    menu.addItem(900091, "Open preset folder");
+    menu.addItem(900092, "Import presets... (.k37 files or a .zip)");
+    menu.addSeparator();
     menu.addItem(900001, "HW LINK: your Subsequent 37 ...", true, P.hwLink.following());
     juce::Component::SafePointer<Display> self(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMinimumWidth(getWidth()),
                        [self](int r) {
                            if (r <= 0 || self == nullptr) return;
+                           if (r == 900091) { pfio::open(self->panel.proc.presetFolder()); return; }
+                           if (r == 900092) {
+                               auto *pr = &self->panel.proc;
+                               pfio::choose(*self, pr->presetFolder(), ".k37", "preset", [pr] { pr->loadUserPresets(); });
+                               return;
+                           }
                            if (r == 900001) {
                                juce::CallOutBox::launchAsynchronously(self->panel.proc.hwLink.makePanel(),
                                                                       self->getScreenBounds(), nullptr);
