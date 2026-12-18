@@ -4,6 +4,7 @@
  * (dsp/konsequent.h), its parameters for the host (automation, saved with the project), the factory sounds as the
  * host's programs, MIDI in, the sequence saved with the project, the user's own presets. */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "konsequent.h"
@@ -15,6 +16,9 @@
 
 class KsProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
