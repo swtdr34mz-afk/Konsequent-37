@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "PatchFolderIO.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
@@ -52,8 +53,8 @@ bool Control::hostMenu(const juce::MouseEvent &e)
     swtd::MidiLearn::showMenuFor(*this, panel.proc.param(index()));   /* MIDI Learn / Forget MIDI, then the host's menu */
     return true;
 }
-void Control::begin() { panel.proc.param(index())->beginChangeGesture(); panel.touched(index()); }
-void Control::end() { panel.proc.param(index())->endChangeGesture(); }
+void Control::begin() { swtd::gestureBegin(panel.proc.param(index())); panel.touched(index()); }
+void Control::end() { swtd::gestureEnd(panel.proc.param(index())); }
 bool Control::changed()
 {
     float v = value();
@@ -119,7 +120,7 @@ void Knob::mouseDoubleClick(const juce::MouseEvent &e)
 void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (ks_param_info(index())->kind == PK_CHOICE) {
-        if (w.deltaY != 0) { begin(); setValue(value() + (w.deltaY > 0 ? 1.0f : -1.0f)); end(); }
+        if (w.deltaY != 0) { begin(); setValue(value() + ((float) swtd::wheelSteps(this, w))); end(); }
         return;
     }
     begin(); setValue(value() + w.deltaY * 0.05f); end();
