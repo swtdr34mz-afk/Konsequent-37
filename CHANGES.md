@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.4
 - The OSC WAVE knobs show the wave by name (TRI, SAW, SQUARE, PULSE, and the mix in between, e.g. SAW > SQUARE 40%) instead of a percentage.
 - A synced MOD LFO shows its note value (1/4, 1/8, 1/8T ...) instead of Hz; with HI RANGE on, the Hz shown are the real ones.
 
