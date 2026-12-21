@@ -15,6 +15,16 @@ juce::String ksValueText(int i, float v)
     return juce::String(t);
 }
 
+juce::String KsProcessor::valueText(int i, float v) const
+{
+    char t[32];
+    if (raw.size() < (size_t)KS_NPARAM) { ks_value_text(i, v, t, (int)sizeof t); return juce::String(t); }
+    float all[KS_NPARAM];
+    for (int k = 0; k < KS_NPARAM; k++) all[k] = raw[(size_t)k]->load();
+    ks_value_text_ex(i, v, all, t, (int)sizeof t);
+    return juce::String(t);
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout KsProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
@@ -32,7 +42,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout KsProcessor::createLayout()
         } else {
             layout.add(std::make_unique<juce::AudioParameterFloat>(
                 id, d->name, juce::NormalisableRange<float>(0.0f, 1.0f), def[i],
-                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return ksValueText(i, v); })));
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([this, i](float v, int) { return valueText(i, v); })));
         }
     }
     return layout;

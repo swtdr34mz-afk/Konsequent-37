@@ -31,7 +31,21 @@ static void time_text(float s, char *out, int len)
     else snprintf(out, (size_t)len, "%.2f s", s);
 }
 
-void ks_value_text(int i, float v, char *out, int len)
+/* the oscillators' WAVE knob: TRI at 0, SAW at 1/3, SQUARE at 2/3, NARROW PULSE at 1 (the engine's morph) */
+static void wave_text(float v, char *out, int len)
+{
+    static const char *const W[] = { "TRI", "SAW", "SQUARE", "PULSE" };
+    float x = (v < 0 ? 0 : v > 1 ? 1 : v) * 3.0f;
+    int a = (int)x; if (a > 2) a = 2;
+    int pct = (int)lroundf((x - (float)a) * 100.0f);
+    if (pct <= 0) snprintf(out, (size_t)len, "%s", W[a]);
+    else if (pct >= 100) snprintf(out, (size_t)len, "%s", W[a + 1]);
+    else snprintf(out, (size_t)len, "%s > %s %d%%", W[a], W[a + 1], pct);
+}
+
+void ks_value_text(int i, float v, char *out, int len) { ks_value_text_ex(i, v, 0, out, len); }
+
+void ks_value_text_ex(int i, float v, const float *all, char *out, int len)
 {
     const ks_param_t *d = ks_param_info(i);
     if (!d) { snprintf(out, (size_t)len, "?"); return; }
@@ -50,13 +64,24 @@ void ks_value_text(int i, float v, char *out, int len)
     }
     if (i < P_FEG) {
         int m = (i - P_MOD1) % M_COUNT;
-        if (m == M_RATE) { hz_text(0.1f * powf(1000.0f, v), out, len); return; }
+        if (m == M_RATE) {
+            const float *M = all ? all + (i - m) : 0;
+            if (M && M[M_SYNC] > 0.5f) {     /* SYNC: the knob picks a clock division, as the engine does */
+                const ks_param_t *dv = ks_param_info(P_AR_DIV);
+                int k = (int)lroundf(v * (float)(dv->count - 1));
+                snprintf(out, (size_t)len, "%s", dv->choice[k < 0 ? 0 : k >= dv->count ? dv->count - 1 : k]);
+                return;
+            }
+            hz_text(0.1f * powf(1000.0f, v) * (M && M[M_HI] > 0.5f ? 10.0f : 1.0f), out, len);
+            return;
+        }
     }
     switch (i) {
     case P_CUTOFF: hz_text(20.0f * powf(1000.0f, v), out, len); return;
     case P_KBTRACK: snprintf(out, (size_t)len, "%.2f:1", v * 2.0f); return;
     case P_O2_FREQ: snprintf(out, (size_t)len, "%+.2f st", (v - 0.5f) * 14.0f); return;
     case P_O2_BEAT: snprintf(out, (size_t)len, "%+.2f Hz", (v - 0.5f) * 7.0f); return;
+    case P_O1_WAVE: case P_O2_WAVE: wave_text(v, out, len); return;
     case P_FINE: snprintf(out, (size_t)len, "%+.0f ct", (v - 0.5f) * 200.0f); return;
     case P_GL_TIME: time_text(0.001f * powf(10000.0f, v) - 0.001f, out, len); return;
     case P_AR_RATE: snprintf(out, (size_t)len, "%.0f BPM", 2.0f + 278.0f * v); return;

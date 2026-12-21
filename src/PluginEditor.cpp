@@ -201,7 +201,7 @@ void Button::paint(juce::Graphics &g)
         g.drawFittedText(label, 0, (int)b.getBottom() + 3, getWidth(), 15, juce::Justification::centredTop, 1, 0.7f);
         g.setFont(Fonts::get().oled(10.5f * Fonts::printScale));   /* (the value as large as the print) */
         g.setColour(panel.amber.brighter(0.2f));
-        g.drawFittedText(ksValueText(index(), value()), 0, (int)b.getBottom() + 18, getWidth(), 15, juce::Justification::centredTop, 1, 0.6f);
+        g.drawFittedText(panel.proc.valueText(index(), value()), 0, (int)b.getBottom() + 18, getWidth(), 15, juce::Justification::centredTop, 1, 0.6f);
         return;
     }
     g.setColour(on ? C_WHITE : Colour(0xffb4b6b9));
@@ -282,7 +282,7 @@ void Display::paint(juce::Graphics &g)
     juce::String line;
     if (panel.lastTouched >= 0 && juce::Time::getMillisecondCounter() - panel.touchedAt < 2500) {
         auto *p = P.param(panel.lastTouched);
-        line = p->getName(40) + "  " + ksValueText(panel.lastTouched, P.value(panel.lastTouched));
+        line = p->getName(40) + "  " + P.valueText(panel.lastTouched, P.value(panel.lastTouched));
     } else line = P.getProgramName(prog);
     auto in = r.reduced(14, 8);
     g.setFont(Fonts::get().oled(10.5f));
