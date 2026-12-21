@@ -85,6 +85,20 @@ int main(void)
         CHECK(fabsf(20.0f * log10f(ks_volume_gain(0.7f) / (1.6f * 0.49f)) + 9.0f) < 0.2f, "default VOLUME 9 dB lower");
         CHECK(ks_volume_gain(0.0f) == 0.0f, "VOLUME 0 is silent");
     }
+    {   /* the displays: WAVE by name, a synced LFO as a note value */
+        char t[32]; float all[KS_NPARAM] = { 0 };
+        ks_value_text(P_O1_WAVE, 0.0f, t, 32); CHECK(!strcmp(t, "TRI"), "WAVE 0 -> TRI");
+        ks_value_text(P_O1_WAVE, 1.0f / 3.0f, t, 32); CHECK(!strcmp(t, "SAW"), "WAVE 1/3 -> SAW");
+        ks_value_text(P_O2_WAVE, 0.4667f, t, 32); CHECK(!strcmp(t, "SAW > SQUARE 40%"), "WAVE between -> SAW > SQUARE 40%");
+        ks_value_text(P_O2_WAVE, 1.0f, t, 32); CHECK(!strcmp(t, "PULSE"), "WAVE 1 -> PULSE");
+        all[P_MOD1 + M_SYNC] = 1;
+        ks_value_text_ex(P_MOD1 + M_RATE, 6.0f / 15.0f, all, t, 32); CHECK(!strcmp(t, "1/4"), "MOD 1 synced -> 1/4");
+        ks_value_text_ex(P_MOD1 + M_RATE, 9.0f / 15.0f, all, t, 32); CHECK(!strcmp(t, "1/8"), "MOD 1 synced -> 1/8");
+        all[P_MOD1 + M_SYNC] = 0;
+        ks_value_text_ex(P_MOD1 + M_RATE, 6.0f / 15.0f, all, t, 32); CHECK(strstr(t, "Hz") != 0, "MOD 1 free -> Hz");
+        all[P_MOD2 + M_HI] = 1;
+        ks_value_text_ex(P_MOD2 + M_RATE, 0.0f, all, t, 32); CHECK(!strcmp(t, "1.00 Hz"), "MOD 2 HI RANGE -> x10");
+    }
     ks_t *k = ks_new(SR);
     int bad = 0;
     float rms;

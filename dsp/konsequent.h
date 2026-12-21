@@ -75,6 +75,7 @@ extern const char *const KS_SHORT[KS_NPARAM];
 const ks_param_t *ks_param_info(int p);
 float ks_param_max(int p);               /* 1 for a knob or a switch, count - 1 for a choice */
 void ks_value_text(int p, float v, char *out, int len);   /* the value as the panel shows it: "2.45 kHz" */
+void ks_value_text_ex(int p, float v, const float *all, char *out, int len);   /* the same with all values (0: unknown), for MOD SYNC / HI RANGE */
 void ks_param_short(int p, char *out, int len);
 
 /* the choices */
