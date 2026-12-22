@@ -838,13 +838,13 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     /* the size: the project's (or, in a new instance, the last one used); read before the limits below, which resize
        the editor on their own and would otherwise overwrite it with their minimum */
     Fonts::printScale = 1.3f;            /* (the desktop panel's print: larger, readable on a 1080p screen too) */
-    /* (never set: as large as the screen comfortably allows, at most the panel's own size) */
+    /* (never set: 70 % of the screen at most - a DAW puts its own frame round it - and never over the panel's own size) */
     float s = proc.uiScale.load();
     if (s <= 0.0f) {
         auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
         if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
             area = d->userArea;
-        s = juce::jmin((float)(area.getWidth() - 40) / (float)ks_ui::Panel::W, (float)(area.getHeight() - 90) / (float)ks_ui::Panel::H, 1.0f);
+        s = juce::jmin(0.7f * (float)area.getWidth() / (float)ks_ui::Panel::W, 0.7f * (float)area.getHeight() / (float)ks_ui::Panel::H, 1.0f);
     }
     s = juce::jlimit(0.4f, 1.5f, s);
     addAndMakeVisible(panel);
