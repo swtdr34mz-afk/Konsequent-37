@@ -699,7 +699,36 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
     g.drawFittedText(k.shownLabel(), (int)b.getX() + 1, (int)(b.getY() + ring + 4 + drop), (int)b.getWidth() - 2, 17, juce::Justification::centredTop, 1, 0.55f);
 }
 
+/* the panel's picture, kept at the window's size: a repaint only copies its spot. Painted straight while the size is still
+ * changing (the window dragged, a section coming up) */
 void Panel::paint(juce::Graphics &g)
+{
+    const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+    juce::String key;                                   /* (what of it changes: the shifted names, a rotary switch's position) */
+    key << (shift ? "s" : "-");
+    for (auto *k : knobs) if (!k->stepLabels.empty()) key << (int)std::lround(k->value()) << ",";
+    const bool big = sc > 2.5f;                         /* (a section under the zoom on a dense screen: too large to keep) */
+    const auto now = juce::Time::getMillisecondCounter();
+    if (std::abs(sc - keptWant) > 0.0005f) { keptWant = sc; keptSince = now; }
+    if (!big && (kept.isNull() || std::abs(sc - keptScale) > 0.0005f || key != keptKey)) {
+        if (!kept.isNull() && now - keptSince < 200) {
+            paintAll(g);
+            juce::Component::SafePointer<Panel> self(this);
+            juce::Timer::callAfterDelay(220, [self] { if (self != nullptr) self->repaint(); });
+            return;
+        }
+        kept = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil((float)getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)getHeight() * sc)), true);
+        keptScale = sc;
+        keptKey = key;
+        juce::Graphics q(kept);
+        q.addTransform(juce::AffineTransform::scale(sc));
+        paintAll(q);
+    }
+    if (big) { paintAll(g); return; }
+    g.drawImageTransformed(kept, juce::AffineTransform::scale(1.0f / sc));
+}
+
+void Panel::paintAll(juce::Graphics &g)
 {
     using namespace ks_art;
     if (!face.isValid()) {
@@ -817,7 +846,13 @@ void Panel::timerCallback()
     if (all) repaint();
     int sp = proc.seqPos.load(), sl = proc.seqLen.load();
     if (sp != shownSeq || sl != shownLen) { shownSeq = sp; shownLen = sl; seqScreen.repaint(); }
-    display.repaint();
+    /* the display: when what it says changes */
+    const bool touch = lastTouched >= 0 && juce::Time::getMillisecondCounter() - touchedAt < 2500;
+    const int prog = proc.currentPatch();
+    juce::String says;
+    says << prog << "|" << proc.getProgramName(prog) << "|" << (proc.value(P_DUO) > 0.5f ? 1 : 0) << "|" << proc.value(P_QUALITY);
+    if (touch) says << "|" << lastTouched << "|" << proc.valueText(lastTouched, proc.value(lastTouched));
+    if (says != shownText) { shownText = says; display.repaint(); }
 }
 
 /* the section zoom's sections: each module, its name in the middle of its top line (paint) */
