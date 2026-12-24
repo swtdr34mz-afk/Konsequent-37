@@ -7,6 +7,7 @@
 #include <vector>
 #include <thread>
 #include <functional>
+#include "../common/SwtdPicture.h"
 
 using juce::Colour;
 using juce::Image;
@@ -81,7 +82,7 @@ Image panel(int w, int h)
        a little to the left; the grinding spreads its reflection into a soft vertical sheen (anisotropic, Ward), the
        rest of the face falls off gently away from it. Drawn once, on all cores. */
     const int W = (int)std::lround((float)w * SCALE), H = (int)std::lround((float)h * SCALE);
-    Image img(Image::RGB, W, H, false);
+    Image img = swtd::picture(Image::RGB, W, H, false);
     const juce::uint32 seed = 0x5B37u;
     const float lx = (float)w * 0.33f, ly = -120.0f, lz = 1100.0f, vx = (float)w * 0.5f, vy = (float)h * 0.55f, vz = 2600.0f;
     auto streak = [seed](float fx, float fy) {
@@ -135,7 +136,7 @@ Image panel(int w, int h)
 
 Image sidePlate(int w, int h, bool right)
 {
-    Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
+    Image img = swtd::picture(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
     brushed(img, [right](float x, float) {
         float t = right ? 1.0f - x : x;                                     /* 0 at the outside */
         return 14.0f + 26.0f * std::pow(std::sin(t * PI * 0.92f), 1.6f) - (t > 0.93f ? 10.0f : 0.0f);
@@ -153,7 +154,7 @@ Image sidePlate(int w, int h, bool right)
 
 Image woodCheek(int w, int h, bool right)
 {
-    Image img(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
+    Image img = swtd::picture(Image::RGB, (int)(w * SCALE), (int)(h * SCALE), false);
     const int W = img.getWidth(), H = img.getHeight();
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
     Rng rng(right ? 0x5EEDu : 0xC0DEu);
@@ -204,7 +205,7 @@ Image knob(float d, juce::uint32 variant)
     Rng rv(variant * 2654435761u + 0x51EDu);
     const float bright = 1.0f + rv.bi() * 0.045f, warm = rv.bi() * 0.025f, wedge = rv.bi() * 0.10f;
     float size = d + 26.0f;
-    Image img(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
+    Image img = swtd::picture(Image::ARGB, (int)(size * SCALE), (int)(size * SCALE), true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(SCALE));
     float cx = size * 0.5f, cy = size * 0.5f - 2.0f, R = d * 0.5f;
@@ -218,7 +219,7 @@ Image knob(float d, juce::uint32 variant)
         { BinaryData::moogcap0_png, BinaryData::moogcap0_pngSize }, { BinaryData::moogcap1_png, BinaryData::moogcap1_pngSize },
         { BinaryData::moogcap2_png, BinaryData::moogcap2_pngSize }, { BinaryData::moogcap3_png, BinaryData::moogcap3_pngSize } };
     const auto &c = caps[d > 60.0f ? 3 : (int)(variant % 3u)];
-    Image sprite = juce::ImageFileFormat::loadFrom(c.data, (size_t)c.size);
+    Image sprite = swtd::soft(juce::ImageFileFormat::loadFrom(c.data, (size_t)c.size));
     g.setOpacity(1.0f);                  /* (the shadows left the context half transparent: the cap came out dull grey) */
     g.drawImage(sprite, juce::Rectangle<float>(cx - R * 1.14f, cy - R * 1.14f, d * 1.14f, d * 1.14f));
     for (int i = 0, n = (int)(rv.next() * 3.0f); i < n; i++) {
@@ -236,7 +237,7 @@ Image knob(float d, juce::uint32 variant)
  * corners), grease smudges with the ridges of a fingerprint, fine scratches; transparent, laid over everything */
 Image grime(int w, int h, float scale, juce::uint32 seed)
 {
-    Image img(Image::ARGB, (int)((float)w * scale), (int)((float)h * scale), true);
+    Image img = swtd::picture(Image::ARGB, (int)((float)w * scale), (int)((float)h * scale), true);
     juce::Graphics g(img);
     g.addTransform(juce::AffineTransform::scale(scale));
     Rng r(seed);
@@ -276,7 +277,7 @@ Image faderCap()
 {
     if (faderImg != nullptr) return *faderImg;
     faderImg = new Image([] {
-        Image im(Image::ARGB, (int)(32 * SCALE), (int)(26 * SCALE), true);
+        Image im = swtd::picture(Image::ARGB, (int)(32 * SCALE), (int)(26 * SCALE), true);
         juce::Graphics g(im);
         g.addTransform(juce::AffineTransform::scale(SCALE));
         juce::Rectangle<float> c(4, 4, 24, 14);

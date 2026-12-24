@@ -11,6 +11,7 @@
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
+#include "../common/SwtdPicture.h"
 
 juce::String ksValueText(int i, float v);
 
@@ -147,6 +148,11 @@ public:
     std::unique_ptr<juce::Component> phone;   /* PHONE: the phone remote's QR code */
     explicit Panel(KsProcessor &p);
     void paint(juce::Graphics &) override;
+    void paintAll(juce::Graphics &);
+    juce::Image kept;                        /* the panel's picture, and what it was made for */
+    float keptScale = 0, keptWant = 0;
+    juce::uint32 keptSince = 0;
+    juce::String keptKey, shownText;
     void touched(int index);
     swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     KsProcessor &proc;
@@ -199,5 +205,6 @@ private:
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "konsequent-37" };
     std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KsEditor)
 };
