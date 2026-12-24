@@ -8,6 +8,7 @@
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace ks_ui;
 using juce::Colour;
@@ -402,7 +403,7 @@ Panel::Panel(KsProcessor &p) : proc(p)
     phone = proc.remote.makeButton(juce::Colour(0xffdcdcdc), juce::Colour(0xff1d1e20));
     phone->setBounds(392, 898, 104, 26);
     addAndMakeVisible(*phone);
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     startTimerHz(30);
 }
 
