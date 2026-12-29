@@ -161,7 +161,7 @@ void KsProcessor::handleMidi(const juce::MidiMessage &m)
     else if (m.isController()) {
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) ks_modwheel(engine, (float)v / 127.0f);
-        else if (cc == 64) ks_sustain(engine, v >= 64);
+        else if (cc == 64 || cc == 121) ks_sustain(engine, cc == 64 && v >= 64);   /* (121: all controllers back - the pedal is up) */
         else if (cc == 120 || cc == 123) ks_all_off(engine);
     } else if (m.isAllNotesOff()) ks_all_off(engine);
 }
